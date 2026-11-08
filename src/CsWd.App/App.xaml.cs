@@ -52,6 +52,7 @@ public partial class App : System.Windows.Application
         var win = new MainWindow();
         _mainWin = win;
         win.ShowAndFocus();
+        win.ApplySettings(_settings);
         win.ApplyHotkey(_settings);
 
         // 托盘常驻
@@ -88,6 +89,7 @@ public partial class App : System.Windows.Application
         {
             _settings = s;
             ThemeService.Apply(s.Theme);
+            _mainWin?.ApplySettings(s);
             _mainWin?.ApplyHotkey(s);
             _tray?.UpdateHotkeyLabel(s.Hotkey);
         };

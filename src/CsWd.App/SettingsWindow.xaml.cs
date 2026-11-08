@@ -24,6 +24,17 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         AutoStartTgl.IsChecked = settings.AutoStart;
         (settings.Theme == ThemeService.Light ? LightRb : DarkRb).IsChecked = true;
         DataDirText.Text = AppSettings.DataDir;
+
+        // 打开方式下拉：顺序即 PathLauncher.Presets 的索引
+        foreach (var p in PathLauncher.Presets)
+        {
+            PrimaryCombo.Items.Add(p.Label);
+            SecondaryCombo.Items.Add(p.Label);
+        }
+        PrimaryCombo.SelectedIndex = PathLauncher.IndexOf(PathLauncher.Parse(settings.OpenPrimary));
+        SecondaryCombo.SelectedIndex = PathLauncher.IndexOf(PathLauncher.Parse(settings.OpenSecondary));
+        CustomBox.Text = settings.OpenCustomCommand;
+        UpdateCustomBoxState();
     }
 
     // ---- 热键录制 ----
@@ -83,6 +94,9 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         _settings.Hotkey = hotkey;
         _settings.Theme = (LightRb.IsChecked == true) ? ThemeService.Light : ThemeService.Dark;
         _settings.AutoStart = AutoStartTgl.IsChecked == true;
+        _settings.OpenPrimary = PresetAt(PrimaryCombo.SelectedIndex).ToString();
+        _settings.OpenSecondary = PresetAt(SecondaryCombo.SelectedIndex).ToString();
+        _settings.OpenCustomCommand = (CustomBox.Text ?? "").Trim();
         try
         {
             _settings.Save();
@@ -96,6 +110,25 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         Saved?.Invoke(_settings);
         Close();
     }
+
+    // ---- 打开方式 ----
+
+    private void OpenWith_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateCustomBoxState();
+
+    /// <summary>只有某一侧选中「自定义命令」时才让模板框可编辑。</summary>
+    private void UpdateCustomBoxState()
+    {
+        if (CustomBox is null || PrimaryCombo is null || SecondaryCombo is null) return; // InitializeComponent 期间
+        CustomBox.IsEnabled =
+            PresetAt(PrimaryCombo.SelectedIndex) == OpenWith.Custom ||
+            PresetAt(SecondaryCombo.SelectedIndex) == OpenWith.Custom;
+    }
+
+    /// <summary>越界索引按第一项（资源管理器）处理，避免空选择写坏配置。</summary>
+    private static OpenWith PresetAt(int index) =>
+        index >= 0 && index < PathLauncher.Presets.Length
+            ? PathLauncher.Presets[index].Kind
+            : OpenWith.Explorer;
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
 

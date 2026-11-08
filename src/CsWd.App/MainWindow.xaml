@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="cs-wd" Width="640" SizeToContent="Height" MaxHeight="520"
+        Icon="pack://application:,,,/Assets/cs-wd.ico"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" Topmost="True" ShowActivated="False"
         Deactivated="Window_Deactivated"
@@ -27,15 +28,19 @@
                                VerticalAlignment="Center" HorizontalAlignment="Center"/>
 
                     <Grid Grid.Column="1" Margin="6,0,0,0">
+                        <!-- 用 PreviewKeyDown：TextBox 类处理器会把 Up/Down 标记为 handled，
+                             KeyDown 收不到方向键（实测）。 -->
                         <TextBox x:Name="InputBox" FontSize="16" MinHeight="32" VerticalContentAlignment="Center"
                                  Background="Transparent" BorderThickness="0"
                                  Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                  CaretBrush="{DynamicResource AccentBrush}"
                                  TextChanged="InputBox_TextChanged"
-                                 KeyDown="InputBox_KeyDown"/>
+                                 PreviewKeyDown="InputBox_PreviewKeyDown"/>
+                        <!-- 左缩进对齐 TextBox 文本起点（WPF-UI TextBox 的 Padding.Left = 10），
+                             否则光标会压在占位文本第一个字上 -->
                         <TextBlock x:Name="Placeholder" Text="开始输入…（&gt; 前缀执行命令）" FontSize="16"
                                    Foreground="{DynamicResource TextControlPlaceholderForegroundBrush}"
-                                   VerticalAlignment="Center" Margin="1,0,0,0"
+                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                    IsHitTestVisible="False"/>
                     </Grid>
 
@@ -132,7 +137,7 @@
             <!-- 状态栏（1px 分隔 + tertiary 小字） -->
             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                     Margin="0,4,0,0" CornerRadius="0,0,8,8">
-                <TextBlock x:Name="StatusText" Text="Enter 资源管理器 · Shift+Enter PowerShell · &gt; 命令 转后台" FontSize="12"
+                <TextBlock x:Name="StatusText" Text="Enter 打开 · Ctrl+Enter 换方式 · &gt; 命令 转后台" FontSize="12"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                            Margin="14,6,14,9" TextTrimming="CharacterEllipsis"/>
             </Border>

@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="日志" Width="820" Height="560"
+                 Icon="pack://application:,,,/Assets/cs-wd.ico"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True" ShowInTaskbar="False"
                  FontFamily="Segoe UI, Microsoft YaHei UI">

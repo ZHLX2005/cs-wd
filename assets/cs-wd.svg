@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- cs-wd logo：蓝色圆角方盘 + 深色单线 "wd" 字标
+       源几何与 tools 外的生成脚本一致（1024 设计台 / 4），
+       exe / 托盘 / 窗口图标统一取自同目录 cs-wd.ico -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4CC2FF"/>
+      <stop offset="1" stop-color="#1E86D6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#tile)"/>
+  <g transform="translate(-4 4.25)" fill="none" stroke="#10151C" stroke-width="23"
+     stroke-linecap="round" stroke-linejoin="round">
+    <!-- w -->
+    <polyline points="54,110 71.25,162.5 88.5,126.25 105.75,162.5 123,110"/>
+    <!-- d：碗形 + 升部竖笔（竖笔与碗右缘相切） -->
+    <circle cx="186" cy="137.5" r="24"/>
+    <line x1="210" y1="85" x2="210" y2="150"/>
+  </g>
+</svg>

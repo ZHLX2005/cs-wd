@@ -10,5 +10,6 @@
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <DebugType>none</DebugType>
+    <ApplicationIcon>..\..\assets\cs-wd.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>

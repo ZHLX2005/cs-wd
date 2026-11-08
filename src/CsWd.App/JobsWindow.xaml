@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="cs-wd 后台任务" Width="780" Height="520"
+                 Icon="pack://application:,,,/Assets/cs-wd.ico"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True" ShowInTaskbar="False"
                  FontFamily="Segoe UI, Microsoft YaHei UI">

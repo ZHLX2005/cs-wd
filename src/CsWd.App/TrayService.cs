@@ -56,40 +56,34 @@ public sealed class TrayService : IDisposable
         _icon.Text = $"cs-wd（{hotkey}）";
     }
 
-    /// <summary>内存里画一枚深底蓝条的启动器图标。</summary>
+    /// <summary>取 assets/cs-wd.ico 里的托盘尺寸帧；取不到就退回 exe 内嵌图标。</summary>
     private static Icon CreateIcon()
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
+        try
         {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-            g.Clear(Color.FromArgb(31, 31, 31));
-            // 搜索框轮廓
-            using var pen = new Pen(Color.FromArgb(76, 194, 255), 3);
-            g.DrawRectangle(pen, 4, 5, 18, 10);
-            g.DrawLine(pen, 22, 15, 28, 21);
-            // 结果行
-            using var gray = new Pen(Color.FromArgb(154, 154, 154), 3);
-            g.DrawLine(gray, 5, 22, 24, 22);
-            g.DrawLine(gray, 5, 28, 16, 28);
+            var res = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/Assets/cs-wd.ico"));
+            if (res?.Stream is not null)
+            {
+                using var stream = res.Stream;
+                // 托盘用小尺寸帧（16/20，随系统 DPI）
+                return new Icon(stream, SystemInformation.SmallIconSize);
+            }
         }
-        var hIcon = bmp.GetHicon();
-        var icon = Icon.FromHandle(hIcon);
-        // 克隆一份，原位图句柄随 using 释放
-        var clone = (Icon)icon.Clone();
-        Native.DestroyIcon(hIcon);
-        return clone;
+        catch
+        {
+            // 打包资源缺失时走回退
+        }
+
+        // 回退：exe 自身的图标（csproj ApplicationIcon 同一资产）
+        var exe = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(exe)) return Icon.ExtractAssociatedIcon(exe)!;
+        return SystemIcons.Application;
     }
 
     public void Dispose()
     {
         _icon.Visible = false;
         _icon.Dispose();
-    }
-
-    private static class Native
-    {
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        public static extern bool DestroyIcon(IntPtr hIcon);
     }
 }

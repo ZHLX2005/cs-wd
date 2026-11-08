@@ -13,6 +13,15 @@ public class AppSettings
     public string Theme { get; set; } = "dark";
     public bool AutoStart { get; set; }
 
+    /// <summary>回车 / 双击打开文件夹的方式（<see cref="OpenWith"/> 的名字）。</summary>
+    public string OpenPrimary { get; set; } = nameof(OpenWith.Explorer);
+
+    /// <summary>Ctrl+回车 / Ctrl+点击打开文件夹的方式。</summary>
+    public string OpenSecondary { get; set; } = nameof(OpenWith.PowerShell);
+
+    /// <summary>选「自定义命令」时用的模板，<c>{path}</c> 替换成目标文件夹。</summary>
+    public string OpenCustomCommand { get; set; } = "";
+
     public static string DataDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cs-wd");
 
@@ -49,7 +58,10 @@ public class AppSettings
             if (k is null) return;
             if (AutoStart)
             {
-                var exe = Environment.ProcessPath;
+                // 优先指向稳定的 shim 入口：这样发布新 release 后开机自启也会拉起最新版本；
+                // 没有 shim（开发期直接跑 bin）才退回当前进程路径。
+                var shim = Path.Combine(DataDir, "cs-wd.exe");
+                var exe = File.Exists(shim) ? shim : Environment.ProcessPath;
                 if (!string.IsNullOrEmpty(exe)) k.SetValue("CsWd", $"\"{exe}\"");
             }
             else

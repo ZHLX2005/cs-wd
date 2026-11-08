@@ -9,11 +9,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CsWd</RootNamespace>
     <AssemblyName>CsWd.App</AssemblyName>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
+    <ApplicationIcon>..\..\assets\cs-wd.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <!-- 图标资产：exe 图标（ApplicationIcon）与窗口/托盘共用的打包资源 -->
+  <ItemGroup>
+    <Resource Include="..\..\assets\cs-wd.ico" Link="Assets\cs-wd.ico" />
   </ItemGroup>
 
 </Project>

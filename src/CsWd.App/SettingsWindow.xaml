@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="cs-wd 设置" Width="540" SizeToContent="Height"
+                 Icon="pack://application:,,,/Assets/cs-wd.ico"
                  WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
                  ExtendsContentIntoTitleBar="True" ShowInTaskbar="False"
                  FontFamily="Segoe UI, Microsoft YaHei UI">
@@ -72,6 +73,55 @@
                         <TextBlock x:Name="HotkeyHint" FontSize="11" Margin="36,6,0,0"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                    TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- 文件夹打开方式 -->
+                <ui:Card Margin="0,10,0,0" Padding="14">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:SymbolIcon Symbol="OpenFolder24" FontSize="22"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                <TextBlock Text="文件夹打开方式" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <TextBlock Text="搜索结果里的目录：回车 / 双击 走左侧，Ctrl+回车 / Ctrl+点击 走右侧"
+                                           FontSize="12" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="36,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="回车 / 双击" FontSize="12" Margin="0,0,0,5"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                <ComboBox x:Name="PrimaryCombo" FontSize="13"
+                                          SelectionChanged="OpenWith_SelectionChanged"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Ctrl+回车 / Ctrl+点击" FontSize="12" Margin="0,0,0,5"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                <ComboBox x:Name="SecondaryCombo" FontSize="13"
+                                          SelectionChanged="OpenWith_SelectionChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <ui:TextBox x:Name="CustomBox" FontSize="13" Margin="36,10,0,0"
+                                    PlaceholderText="自定义模板，例如 wt -d &quot;{path}&quot;"/>
+                        <TextBlock FontSize="11" Margin="36,6,0,0"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="仅在选中「自定义命令」时生效：{path} 会替换成目标文件夹，路径含空格时请自己加引号。"/>
                     </StackPanel>
                 </ui:Card>
 

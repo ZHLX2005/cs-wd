@@ -22,6 +22,14 @@ public class ResultItem
             : $"{path}   · VSCode 最近",
     };
 
+    /// <summary>用户直接输入的目录路径（不来自历史 / VSCode 最近）。</summary>
+    public static ResultItem DirectPath(string path) => new()
+    {
+        Icon = "📁", Kind = ResultKind.Directory, Path = path, TagText = "文件夹",
+        Title = System.IO.Path.GetFileName(path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : path,
+        Subtitle = path,
+    };
+
     public static ResultItem RunCommand(string cmd) => new()
     {
         Icon = "⚡", Kind = ResultKind.RunCommand, Cmd = cmd, TagText = "后台",
