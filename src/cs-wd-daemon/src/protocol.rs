@@ -14,6 +14,12 @@ pub enum Request {
     Run { cmd: String, cwd: Option<String> },
     /// 直接记录一次目录使用（如打开交互终端时）
     Record { path: String },
+    /// 记录一次活动（command=执行过的命令 / link=打开过的链接）
+    RecordActivity { kind: String, value: String, title: Option<String> },
+    /// 查活动历史（kind=command/link；query 空=全部），用于优先匹配与 `>` 历史命令
+    History { kind: String, query: Option<String>, limit: Option<usize> },
+    /// 清空命令 / 链接历史
+    ClearHistory,
     /// 列出后台任务
     Jobs,
     /// 结束任务

@@ -3,6 +3,7 @@
 //! 职责：named pipe JSON Lines 服务；命令后台执行与日志；目录历史。
 //! 启动：`cs-wd-daemon.exe`（无参数）。数据目录 `%LOCALAPPDATA%\cs-wd\`。
 
+mod activity;
 mod exec;
 mod history;
 mod lake;
@@ -37,10 +38,12 @@ async fn main() -> anyhow::Result<()> {
 
     let dir = data_dir();
     let hist = history::History::load(&dir).context("load history")?;
+    let activity = activity::Activity::load(&dir).context("load activity")?;
     let jobs = exec::JobTable::new(dir.join("logs"))?;
 
     let daemon = Arc::new(pipe::Daemon {
         history: Arc::new(tokio::sync::Mutex::new(hist)),
+        activity: Arc::new(tokio::sync::Mutex::new(activity)),
         jobs: Arc::new(jobs),
         vscode: vscode::VscodeRecent::new(),
     });

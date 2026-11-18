@@ -7,6 +7,7 @@ use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{ClientOptions, ServerOptions};
 
+use crate::activity::{self, Activity};
 use crate::exec::JobTable;
 use crate::history::History;
 use crate::protocol::{HistoryEntry, Request, Response};
@@ -16,6 +17,7 @@ pub const PIPE_NAME: &str = r"\\.\pipe\cs-wd-daemon";
 
 pub struct Daemon {
     pub history: Arc<tokio::sync::Mutex<History>>,
+    pub activity: Arc<tokio::sync::Mutex<Activity>>,
     pub jobs: Arc<JobTable>,
     pub vscode: VscodeRecent,
 }
@@ -47,8 +49,8 @@ impl Daemon {
                 }
                 all.truncate(20);
 
-                // 3) 统一结果模型：目录项带 kind=directory，链接项带 kind=link。
-                //    目录保持原有顺序在前（最多 20），链接按匹配分在后（最多 30）。
+                // 3) 统一结果模型：目录项带 kind=directory，链接项带 kind=link，
+                //    历史命令带 kind=command。目录保持原有顺序在前（最多 20）。
                 let mut items: Vec<serde_json::Value> = all
                     .iter()
                     .map(|e| {
@@ -61,10 +63,26 @@ impl Daemon {
                     })
                     .collect();
 
-                // 空 query 不铺历史链接（QUICKGET.md §6.3）；
+                // 空 query 不铺历史 / 链接（QUICKGET.md §6.3、空输入保持「最近目录」）；
                 // lake::search 内部只读 4 个白名单 kind，不遍历 lake 目录。
                 if !query.trim().is_empty() {
+                    let act = self.activity.lock().await;
+
+                    // 3a) 用过的命令 / 链接优先匹配，排在 lake 链接之前。
+                    for e in act.search(activity::Kind::Command, &query, 5) {
+                        items.push(activity::to_item(activity::Kind::Command, &e));
+                    }
+                    let mut known_links: std::collections::HashSet<String> = std::collections::HashSet::new();
+                    for e in act.search(activity::Kind::Link, &query, 10) {
+                        if known_links.insert(e.value.clone()) {
+                            items.push(activity::to_item(activity::Kind::Link, &e));
+                        }
+                    }
+
+                    // 3b) br-tb 数据湖链接补位；与历史链接按 url 去重，历史项在前。
                     for l in crate::lake::search(&query, 30) {
+                        if known_links.contains(&l.url) { continue; }
+                        known_links.insert(l.url.clone());
                         items.push(json!({
                             "kind": "link",
                             "title": l.title,
@@ -90,6 +108,8 @@ impl Daemon {
                         if let Some(d) = cwd {
                             self.history.lock().await.record(&d);
                         }
+                        // 命令历史：spawn 成功即计入（> 命令模式可回看）
+                        self.activity.lock().await.record(activity::Kind::Command, &cmd, "");
                         Response::ok(v)
                     }
                     Err(e) => Response::err(e.to_string()),
@@ -98,6 +118,35 @@ impl Daemon {
             Request::Record { path } => {
                 self.history.lock().await.record(&path);
                 Response::ok(json!({ "recorded": path }))
+            }
+            Request::RecordActivity { kind, value, title } => {
+                match activity::parse_kind(&kind) {
+                    Some(k) => {
+                        self.activity.lock().await.record(k, &value, title.as_deref().unwrap_or(""));
+                        Response::ok(json!({ "recorded": { "kind": kind, "value": value } }))
+                    }
+                    None => Response::err(format!("unknown activity kind: {kind}")),
+                }
+            }
+            Request::History { kind, query, limit } => {
+                match activity::parse_kind(&kind) {
+                    Some(k) => {
+                        let n = limit.unwrap_or(30).min(200);
+                        let items: Vec<serde_json::Value> = {
+                            let act = self.activity.lock().await;
+                            act.search(k, query.as_deref().unwrap_or(""), n)
+                                .iter()
+                                .map(|e| activity::to_item(k, e))
+                                .collect()
+                        };
+                        Response::ok(json!({ "items": items }))
+                    }
+                    None => Response::err(format!("unknown activity kind: {kind}")),
+                }
+            }
+            Request::ClearHistory => {
+                self.activity.lock().await.clear();
+                Response::ok(json!({ "cleared": true }))
             }
             Request::Jobs => Response::ok(self.jobs.jobs().await),
             Request::Kill { id } => match self.jobs.kill(id).await {

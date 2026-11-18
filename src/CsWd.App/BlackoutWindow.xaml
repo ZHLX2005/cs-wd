@@ -1,0 +1,11 @@
+<Window x:Class="CsWd.BlackoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="cs-wd 挂机黑屏"
+        WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
+        Background="Black" ShowInTaskbar="False" Topmost="True"
+        ShowActivated="True" Focusable="True" Cursor="None"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+    <Grid Background="Black"/>
+</Window>

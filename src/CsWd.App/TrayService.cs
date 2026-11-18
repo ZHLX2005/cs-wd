@@ -4,7 +4,7 @@ using System.Windows.Forms;
 namespace CsWd;
 
 /// <summary>
-/// 系统托盘：常驻图标 + 右键菜单（唤起 / 设置 / 退出）+ 双击唤起。
+/// 系统托盘：常驻图标 + 右键菜单（唤起 / 后台任务 / 挂机黑屏 / 设置 / 退出）+ 左键唤起。
 /// 图标在内存绘制，不依赖资产文件。
 /// </summary>
 public sealed class TrayService : IDisposable
@@ -14,6 +14,7 @@ public sealed class TrayService : IDisposable
 
     public event Action? ShowRequested;
     public event Action? JobsRequested;
+    public event Action? BlackoutRequested;
     public event Action? SettingsRequested;
     public event Action? ExitRequested;
 
@@ -32,6 +33,9 @@ public sealed class TrayService : IDisposable
         var jobsItem = new ToolStripMenuItem("后台任务…");
         jobsItem.Click += (_, _) => JobsRequested?.Invoke();
 
+        var blackoutItem = new ToolStripMenuItem("挂机黑屏（任意键 / 点击退出）");
+        blackoutItem.Click += (_, _) => BlackoutRequested?.Invoke();
+
         var settingsItem = new ToolStripMenuItem("设置…");
         settingsItem.Click += (_, _) => SettingsRequested?.Invoke();
 
@@ -42,11 +46,17 @@ public sealed class TrayService : IDisposable
         _icon.ContextMenuStrip.Items.Add(_showItem);
         _icon.ContextMenuStrip.Items.Add(new ToolStripSeparator());
         _icon.ContextMenuStrip.Items.Add(jobsItem);
+        _icon.ContextMenuStrip.Items.Add(blackoutItem);
         _icon.ContextMenuStrip.Items.Add(settingsItem);
         _icon.ContextMenuStrip.Items.Add(new ToolStripSeparator());
         _icon.ContextMenuStrip.Items.Add(exitItem);
-        // 左键单击（NotifyIcon.Click 只响应左键）→ 唤起搜索框；重复唤起幂等，双击也无副作用
-        _icon.Click += (_, _) => ShowRequested?.Invoke();
+        // 只认左键：NotifyIcon.Click 左右键都会触发（右键先触发 Click 再弹菜单），
+        // 会把「右键开菜单」误当成唤起。改用 MouseClick 判 Button，右键交给 ContextMenuStrip。
+        // 重复唤起幂等，双击也无副作用。
+        _icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) ShowRequested?.Invoke();
+        };
     }
 
     /// <summary>设置页改热键后同步菜单文案。</summary>

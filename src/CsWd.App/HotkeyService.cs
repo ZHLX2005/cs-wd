@@ -10,6 +10,10 @@ public sealed class HotkeyService : IDisposable
 {
     public const int WmHotkey = 0x0312;
 
+    /// <summary>热键 id：主唤起=1，后台任务窗口=2。WM_HOTKEY 的 wParam 带 id。</summary>
+    public const int MainHotkeyId = 1;
+    public const int JobsHotkeyId = 2;
+
     public const uint ModAlt = 0x0001;
     public const uint ModControl = 0x0002;
     public const uint ModShift = 0x0004;
@@ -22,19 +26,21 @@ public sealed class HotkeyService : IDisposable
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     private readonly IntPtr _hwnd;
+    private readonly int _id;
 
     public event Action? Pressed;
 
-    public HotkeyService(IntPtr hwnd, uint modifiers, uint virtualKey)
+    public HotkeyService(IntPtr hwnd, uint modifiers, uint virtualKey, int id = MainHotkeyId)
     {
         _hwnd = hwnd;
-        if (!RegisterHotKey(_hwnd, 1, modifiers, virtualKey))
+        _id = id;
+        if (!RegisterHotKey(_hwnd, _id, modifiers, virtualKey))
             throw new InvalidOperationException($"RegisterHotKey 失败（错误码 {Marshal.GetLastWin32Error()}），组合可能被其他程序占用");
     }
 
     public IntPtr HookWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotkey && wParam.ToInt32() == 1)
+        if (msg == WmHotkey && wParam.ToInt32() == _id)
         {
             Pressed?.Invoke();
             handled = true;
@@ -42,7 +48,7 @@ public sealed class HotkeyService : IDisposable
         return IntPtr.Zero;
     }
 
-    public void Dispose() => UnregisterHotKey(_hwnd, 1);
+    public void Dispose() => UnregisterHotKey(_hwnd, _id);
 }
 
 /// <summary>

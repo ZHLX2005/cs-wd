@@ -9,6 +9,7 @@
 
 数据目录：`%LOCALAPPDATA%\cs-wd\`
 - `history.json` —— 目录历史 `[{ path, count, lastUsedMs }]`
+- `activity.json` —— 命令 / 链接历史 `{ commands: [...], links: [...] }`，条目 `{ value, title?, count, lastUsedMs }`
 - `logs/<jobId>.log` —— 每个 job 的合并 stdout/stderr 流
 
 ## 2. 协议（named pipe `cs-wd-daemon`，UTF-8 JSON Lines）
@@ -19,6 +20,9 @@
 {"op":"ping"}
 {"op":"search","query":"drawer"}
 {"op":"run","cmd":"git status","cwd":"D:/a_js/js_proj"}
+{"op":"record_activity","kind":"command","value":"git status"}
+{"op":"history","kind":"command","query":"git","limit":30}
+{"op":"clear_history"}
 {"op":"jobs"}
 {"op":"kill","id":3}
 {"op":"log","id":3,"tail":200}

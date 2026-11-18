@@ -2,181 +2,318 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 Title="cs-wd 设置" Width="540" SizeToContent="Height"
+                 Title="cs-wd 设置" Width="620" Height="560"
                  Icon="pack://application:,,,/Assets/cs-wd.ico"
                  WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
                  ExtendsContentIntoTitleBar="True" ShowInTaskbar="False"
                  FontFamily="Segoe UI, Microsoft YaHei UI">
 
-    <Grid Margin="0">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
+
         <ui:TitleBar Grid.Row="0" Title="cs-wd 设置"/>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="20,8,20,18">
-
-                <TextBlock Text="设置" FontSize="22" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-
-                <!-- 外观 -->
-                <ui:Card Margin="0,14,0,0" Padding="14">
+        <!-- 多模块：常规 / 热键 / 搜索 / 数据，标签条 + 独立滚动内容 -->
+        <TabControl Grid.Row="1" x:Name="SettingsTabs" Background="Transparent" BorderThickness="0" Padding="0">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
                     <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Symbol="PaintBrush24" FontSize="22"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                            <TextBlock Text="外观" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                            <TextBlock Text="深色 / 浅色（PowerToys 同款 Fluent 配色，跟随系统强调色）"
-                                       FontSize="12" Margin="0,2,0,0"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <RadioButton x:Name="DarkRb" Content="深色" GroupName="theme" FontSize="13" Margin="0,0,14,0"/>
-                            <RadioButton x:Name="LightRb" Content="浅色" GroupName="theme" FontSize="13"/>
-                        </StackPanel>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Padding="16,8,16,0" BorderThickness="0,0,0,1"
+                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                            <StackPanel Orientation="Horizontal" IsItemsHost="True"/>
+                        </Border>
+                        <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                     </Grid>
-                </ui:Card>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.ItemContainerStyle>
+                <Style TargetType="TabItem">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border x:Name="Bd" Padding="14,8" Margin="0,0,4,0" CornerRadius="4,4,0,0"
+                                        Background="Transparent" Cursor="Hand">
+                                    <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.ItemContainerStyle>
 
-                <!-- 热键 -->
-                <ui:Card Margin="0,10,0,0" Padding="14">
-                    <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:SymbolIcon Symbol="Keyboard20" FontSize="22"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                                <TextBlock Text="唤起热键" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                <TextBlock Text="点击下方输入框后直接按下组合键（需含 Ctrl / Alt / Win），Esc 取消录制"
-                                           FontSize="12" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Grid>
-                        <ui:TextBox x:Name="HotkeyBox" IsReadOnly="True" FontSize="15" Margin="36,10,0,0"
-                                 Cursor="Hand" PlaceholderText="未录制（保持现状）"
-                                 GotKeyboardFocus="HotkeyBox_GotFocus"
-                                 LostKeyboardFocus="HotkeyBox_LostFocus"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
-                        <TextBlock x:Name="HotkeyHint" FontSize="11" Margin="36,6,0,0"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                   TextWrapping="Wrap"/>
-                    </StackPanel>
-                </ui:Card>
+            <!-- ── 常规 ── -->
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Text="常规" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16,12,16,16">
 
-                <!-- 文件夹打开方式 -->
-                <ui:Card Margin="0,10,0,0" Padding="14">
-                    <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:SymbolIcon Symbol="OpenFolder24" FontSize="22"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                                <TextBlock Text="文件夹打开方式" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                <TextBlock Text="搜索结果里的目录：回车 / 双击 走左侧，Ctrl+回车 / Ctrl+点击 走右侧"
-                                           FontSize="12" Margin="0,2,0,0"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Grid>
+                        <ui:Card Padding="14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Symbol="PaintBrush24" FontSize="22"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="外观" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <TextBlock Text="深色 / 浅色（跟随系统强调色）" FontSize="12" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton x:Name="DarkRb" Content="深色" GroupName="theme" FontSize="13" Margin="0,0,14,0"/>
+                                    <RadioButton x:Name="LightRb" Content="浅色" GroupName="theme" FontSize="13"/>
+                                </StackPanel>
+                            </Grid>
+                        </ui:Card>
 
-                        <Grid Margin="36,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
+                        <ui:Card Margin="0,10,0,0" Padding="14">
                             <StackPanel>
-                                <TextBlock Text="回车 / 双击" FontSize="12" Margin="0,0,0,5"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-                                <ComboBox x:Name="PrimaryCombo" FontSize="13"
-                                          SelectionChanged="OpenWith_SelectionChanged"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Ctrl+回车 / Ctrl+点击" FontSize="12" Margin="0,0,0,5"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-                                <ComboBox x:Name="SecondaryCombo" FontSize="13"
-                                          SelectionChanged="OpenWith_SelectionChanged"/>
-                            </StackPanel>
-                        </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="Home24" FontSize="22"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="开机自动启动" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="登录后驻留托盘，随时用热键唤起" FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="AutoStartTgl" Grid.Column="2" VerticalAlignment="Center"/>
+                                </Grid>
 
-                        <ui:TextBox x:Name="CustomBox" FontSize="13" Margin="36,10,0,0"
-                                    PlaceholderText="自定义模板，例如 wt -d &quot;{path}&quot;"/>
-                        <TextBlock FontSize="11" Margin="36,6,0,0"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="仅在选中「自定义命令」时生效：{path} 会替换成目标文件夹，路径含空格时请自己加引号。"/>
+                                <Rectangle Height="1" Margin="0,12,0,12" Fill="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="🌙" FontSize="20" Width="22" TextAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="静默启动" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="启动时只驻留托盘，不弹出搜索框" FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="SilentStartTgl" Grid.Column="2" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </ui:Card>
+
                     </StackPanel>
-                </ui:Card>
+                </ScrollViewer>
+            </TabItem>
 
-                <!-- 开机自启 -->
-                <ui:Card Margin="0,10,0,0" Padding="14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Symbol="Home24" FontSize="22"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                            <TextBlock Text="开机自动启动" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                            <TextBlock Text="登录后最小化到托盘，随时 Alt+Space（或你设置的热键）唤起"
-                                       FontSize="12" Margin="0,2,0,0"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="AutoStartTgl" Grid.Column="2" VerticalAlignment="Center"/>
-                    </Grid>
-                </ui:Card>
+            <!-- ── 热键 ── -->
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Text="热键" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16,12,16,16">
 
-                <!-- 数据与日志 -->
-                <ui:Card Margin="0,10,0,0" Padding="14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Symbol="FolderOpen24" FontSize="22"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                            <TextBlock Text="数据与日志" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                            <TextBlock x:Name="DataDirText" FontSize="11" Margin="0,2,0,0"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:Button Content="日志" Appearance="Secondary" Click="OpenLogs_Click" Margin="0,0,8,0"/>
-                            <ui:Button Content="数据" Appearance="Secondary" Click="OpenData_Click"/>
-                        </StackPanel>
-                    </Grid>
-                </ui:Card>
+                        <ui:Card Padding="14">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="Keyboard20" FontSize="22"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="唤起热键" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="点击下方输入框后直接按下组合键（需含 Ctrl / Alt / Win），Esc 取消"
+                                                   FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ui:TextBox x:Name="HotkeyBox" IsReadOnly="True" FontSize="15" Margin="36,10,0,0"
+                                            Cursor="Hand" PlaceholderText="未录制（保持现状）"
+                                            GotKeyboardFocus="HotkeyBox_GotFocus"
+                                            LostKeyboardFocus="HotkeyBox_LostFocus"
+                                            PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                                <TextBlock x:Name="HotkeyHint" FontSize="11" Margin="36,6,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ui:Card>
 
-                <!-- 底部操作 -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                    <ui:Button Content="取消" Appearance="Secondary" Width="96" Click="Cancel_Click"/>
-                    <ui:Button Content="保存" Appearance="Primary" Width="96" Margin="10,0,0,0" Click="Save_Click"/>
-                </StackPanel>
+                        <ui:Card Margin="0,10,0,0" Padding="14">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="Keyboard20" FontSize="22"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="后台任务热键" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="一键打开后台任务窗口，查看 / 结束正在运行的 server"
+                                                   FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ui:TextBox x:Name="JobsHotkeyBox" IsReadOnly="True" FontSize="15" Margin="36,10,0,0"
+                                            Cursor="Hand" PlaceholderText="未录制（保持现状）"
+                                            GotKeyboardFocus="JobsHotkeyBox_GotFocus"
+                                            LostKeyboardFocus="JobsHotkeyBox_LostFocus"
+                                            PreviewKeyDown="JobsHotkeyBox_PreviewKeyDown"/>
+                                <TextBlock x:Name="JobsHotkeyHint" FontSize="11" Margin="36,6,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ui:Card>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ── 搜索 ── -->
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Text="搜索" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16,12,16,16">
+
+                        <ui:Card Padding="14">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="OpenFolder24" FontSize="22"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="文件夹打开方式" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="回车 / 双击 走左侧，Ctrl+回车 / Ctrl+点击 走右侧"
+                                                   FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="36,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="回车 / 双击" FontSize="12" Margin="0,0,0,5"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                        <ComboBox x:Name="PrimaryCombo" FontSize="13" SelectionChanged="OpenWith_SelectionChanged"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Ctrl+回车 / Ctrl+点击" FontSize="12" Margin="0,0,0,5"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                        <ComboBox x:Name="SecondaryCombo" FontSize="13" SelectionChanged="OpenWith_SelectionChanged"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ui:TextBox x:Name="CustomBox" FontSize="13" Margin="36,10,0,0"
+                                            PlaceholderText="自定义模板，例如 wt -d &quot;{path}&quot;"/>
+                                <TextBlock FontSize="11" Margin="36,6,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap"
+                                           Text="仅选中「自定义命令」时生效：{path} 替换为文件夹，含空格请自行加引号。"/>
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,10,0,0" Padding="14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="🕘" FontSize="20" Width="22" TextAlignment="Center" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="搜索历史" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <TextBlock Text="执行过的命令与打开过的链接会被记录，输入 &gt; 查看历史命令"
+                                               FontSize="12" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ui:Button x:Name="ClearHistoryBtn" Grid.Column="2" Content="清空历史"
+                                           Appearance="Secondary" Click="ClearHistory_Click"/>
+                            </Grid>
+                        </ui:Card>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ── 数据 ── -->
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Text="数据" FontSize="13" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16,12,16,16">
+                        <ui:Card Padding="14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="22"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="数据与日志" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <TextBlock x:Name="DataDirText" FontSize="11" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ui:Button Content="日志" Appearance="Secondary" Click="OpenLogs_Click" Margin="0,0,8,0"/>
+                                    <ui:Button Content="数据" Appearance="Secondary" Click="OpenData_Click"/>
+                                </StackPanel>
+                            </Grid>
+                        </ui:Card>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
+
+        <!-- 底部固定操作栏：任何标签页都能保存 -->
+        <Border Grid.Row="2" BorderThickness="0,1,0,0" Padding="16,12"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button Content="取消" Appearance="Secondary" Width="96" Click="Cancel_Click"/>
+                <ui:Button Content="保存" Appearance="Primary" Width="96" Margin="10,0,0,0" Click="Save_Click"/>
             </StackPanel>
-        </ScrollViewer>
+        </Border>
     </Grid>
 </ui:FluentWindow>

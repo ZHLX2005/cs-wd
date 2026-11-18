@@ -1,6 +1,6 @@
 namespace CsWd;
 
-public enum ResultKind { Directory, RunCommand, Link, Info }
+public enum ResultKind { Directory, RunCommand, Command, Link, Info }
 
 public class ResultItem
 {
@@ -35,6 +35,13 @@ public class ResultItem
         Icon = "⚡", Kind = ResultKind.RunCommand, Cmd = cmd, TagText = "后台",
         Title = cmd,
         Subtitle = "在后台执行，输出写入日志",
+    };
+
+    /// <summary>历史命令（> 模式下回看）；回车直接重新执行该命令。</summary>
+    public static ResultItem Command(string cmd, string subtitle) => new()
+    {
+        Icon = "⌘", Kind = ResultKind.Command, Cmd = cmd, TagText = "历史命令",
+        Title = cmd, Subtitle = subtitle,
     };
 
     /// <summary>br-tb 数据湖里的链接；回车交给系统默认浏览器。</summary>

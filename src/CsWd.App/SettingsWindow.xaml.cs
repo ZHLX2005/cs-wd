@@ -13,15 +13,19 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
 
     private readonly AppSettings _settings;
     private string _pendingHotkey;
+    private string _pendingJobsHotkey;
 
     public SettingsWindow(AppSettings settings)
     {
         InitializeComponent();
         _settings = settings;
         _pendingHotkey = settings.Hotkey;
+        _pendingJobsHotkey = settings.JobsHotkey;
 
         HotkeyBox.Text = _pendingHotkey;
+        JobsHotkeyBox.Text = _pendingJobsHotkey;
         AutoStartTgl.IsChecked = settings.AutoStart;
+        SilentStartTgl.IsChecked = settings.SilentStart;
         (settings.Theme == ThemeService.Light ? LightRb : DarkRb).IsChecked = true;
         DataDirText.Text = AppSettings.DataDir;
 
@@ -37,21 +41,37 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         UpdateCustomBoxState();
     }
 
-    // ---- 热键录制 ----
+    // ---- 热键录制（两个输入框共用一套逻辑）----
 
-    private void HotkeyBox_GotFocus(object sender, RoutedEventArgs e)
+    private const string RecordTip = "点击输入框后按下想要的组合键（需包含 Ctrl/Alt/Win 修饰），Esc 取消录制";
+    private const string RecordingTip = "正在录制：按下组合键（需含 Ctrl/Alt/Win），Esc 取消";
+
+    private void HotkeyBox_GotFocus(object sender, RoutedEventArgs e) => BeginRecord(HotkeyBox, HotkeyHint);
+    private void JobsHotkeyBox_GotFocus(object sender, RoutedEventArgs e) => BeginRecord(JobsHotkeyBox, JobsHotkeyHint);
+
+    private void BeginRecord(Wpf.Ui.Controls.TextBox box, TextBlock hint)
     {
-        HotkeyHint.Text = "正在录制：按下组合键（需含 Ctrl/Alt/Win），Esc 取消";
-        HotkeyBox.Clear();
+        hint.Text = RecordingTip;
+        box.Clear();
     }
 
-    private void HotkeyBox_LostFocus(object sender, RoutedEventArgs e)
+    private void HotkeyBox_LostFocus(object sender, RoutedEventArgs e) => EndRecord(HotkeyBox, HotkeyHint, _pendingHotkey);
+    private void JobsHotkeyBox_LostFocus(object sender, RoutedEventArgs e) => EndRecord(JobsHotkeyBox, JobsHotkeyHint, _pendingJobsHotkey);
+
+    private void EndRecord(Wpf.Ui.Controls.TextBox box, TextBlock hint, string pending)
     {
-        HotkeyBox.Text = _pendingHotkey;
-        HotkeyHint.Text = "点击输入框后按下想要的组合键（需包含 Ctrl/Alt/Win 修饰），Esc 取消";
+        box.Text = pending;
+        hint.Text = RecordTip;
     }
 
-    private void HotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private void HotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e) =>
+        RecordKey(e, HotkeyBox, HotkeyHint, isJobs: false);
+
+    private void JobsHotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e) =>
+        RecordKey(e, JobsHotkeyBox, JobsHotkeyHint, isJobs: true);
+
+    private void RecordKey(System.Windows.Input.KeyEventArgs e, Wpf.Ui.Controls.TextBox box,
+        TextBlock hint, bool isJobs)
     {
         e.Handled = true;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -61,7 +81,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         if (key == Key.Escape) // 取消录制
         {
             Keyboard.ClearFocus();
-            HotkeyBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
+            box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
             return;
         }
         if (key is Key.Tab or Key.Return or Key.Enter) return;
@@ -69,15 +89,16 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         var mods = Keyboard.Modifiers;
         if (mods == ModifierKeys.None)
         {
-            HotkeyHint.Text = "需要至少一个修饰键（Ctrl / Alt / Win，Shift 可叠加）";
+            hint.Text = "需要至少一个修饰键（Ctrl / Alt / Win，Shift 可叠加）";
             return;
         }
 
-        _pendingHotkey = HotkeyPresets.Format(mods, key);
-        HotkeyBox.Text = _pendingHotkey;
-        HotkeyHint.Text = "已录入，点击「保存」生效";
+        var hotkey = HotkeyPresets.Format(mods, key);
+        if (isJobs) _pendingJobsHotkey = hotkey; else _pendingHotkey = hotkey;
+        box.Text = hotkey;
+        hint.Text = "已录入，点击「保存」生效";
         Keyboard.ClearFocus();
-        HotkeyBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
+        box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
     }
 
     // ---- 保存 ----
@@ -91,9 +112,18 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
 
+        var jobsHotkey = string.IsNullOrWhiteSpace(JobsHotkeyBox.Text) ? _pendingJobsHotkey : JobsHotkeyBox.Text;
+        if (!HotkeyPresets.TryParse(jobsHotkey, out _, out _))
+        {
+            JobsHotkeyHint.Text = $"无法解析热键「{jobsHotkey}」";
+            return;
+        }
+
         _settings.Hotkey = hotkey;
+        _settings.JobsHotkey = jobsHotkey;
         _settings.Theme = (LightRb.IsChecked == true) ? ThemeService.Light : ThemeService.Dark;
         _settings.AutoStart = AutoStartTgl.IsChecked == true;
+        _settings.SilentStart = SilentStartTgl.IsChecked == true;
         _settings.OpenPrimary = PresetAt(PrimaryCombo.SelectedIndex).ToString();
         _settings.OpenSecondary = PresetAt(SecondaryCombo.SelectedIndex).ToString();
         _settings.OpenCustomCommand = (CustomBox.Text ?? "").Trim();
@@ -131,6 +161,21 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             : OpenWith.Explorer;
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>清空命令 / 链接历史（daemon op，异步 fire-and-forget）。</summary>
+    private async void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await DaemonClient.RequestAsync(new { op = "clear_history" });
+            ClearHistoryBtn.Content = "已清空";
+        }
+        catch (Exception ex)
+        {
+            ClearHistoryBtn.Content = "清空失败";
+            HotkeyHint.Text = $"清空历史失败：{ex.Message}";
+        }
+    }
 
     private void OpenLogs_Click(object sender, RoutedEventArgs e) =>
         OpenDir(Path.Combine(AppSettings.DataDir, "logs"));

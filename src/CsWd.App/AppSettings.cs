@@ -10,8 +10,15 @@ namespace CsWd;
 public class AppSettings
 {
     public string Hotkey { get; set; } = "Alt+Space";
+
+    /// <summary>打开后台任务窗口的全局热键（默认 Ctrl+Shift+J，J=Jobs）。</summary>
+    public string JobsHotkey { get; set; } = "Ctrl+Shift+J";
+
     public string Theme { get; set; } = "dark";
     public bool AutoStart { get; set; }
+
+    /// <summary>静默启动：开机/手动启动时只驻留托盘，不弹出搜索框。</summary>
+    public bool SilentStart { get; set; }
 
     /// <summary>回车 / 双击打开文件夹的方式（<see cref="OpenWith"/> 的名字）。</summary>
     public string OpenPrimary { get; set; } = nameof(OpenWith.Explorer);

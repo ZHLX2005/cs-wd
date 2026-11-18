@@ -11,9 +11,13 @@ namespace CsWd;
 public partial class MainWindow : Window
 {
     private HotkeyService? _hotkey;
+    private HotkeyService? _jobsHotkey;
     private bool _hooked;
     private int _seq;
     private AppSettings _settings = new();
+
+    /// <summary>后台任务热键按下（App 据此打开后台窗口）。</summary>
+    public event Action? JobsRequested;
 
     public MainWindow()
     {
@@ -23,7 +27,7 @@ public partial class MainWindow : Window
     /// <summary>保存设置引用——打开方式在每次执行时才读取，改完即时生效。</summary>
     public void ApplySettings(AppSettings settings) => _settings = settings;
 
-    /// <summary>按设置注册/更换全局热键。失败时回退 Alt+Space。</summary>
+    /// <summary>按设置注册/更换全局热键（主唤起 + 后台任务）。失败时各自回退默认。</summary>
     public void ApplyHotkey(AppSettings settings)
     {
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
@@ -35,19 +39,36 @@ public partial class MainWindow : Window
         }
 
         _hotkey?.Dispose();
-        _hotkey = null;
+        _hotkey = RegisterOrFallback(hwnd, settings.Hotkey, HotkeyService.ModAlt, 0x20u,
+            HotkeyService.MainHotkeyId, "Alt+Space");
 
-        if (!HotkeyPresets.TryParse(settings.Hotkey, out var mods, out var vk))
-            (mods, vk) = (HotkeyService.ModAlt, 0x20u);
+        _jobsHotkey?.Dispose();
+        _jobsHotkey = RegisterOrFallback(hwnd, settings.JobsHotkey,
+            HotkeyService.ModControl | HotkeyService.ModShift, 0x4Au /* J */,
+            HotkeyService.JobsHotkeyId, "Ctrl+Shift+J");
+    }
+
+    /// <summary>注册一个全局热键；解析失败或被占用都回退到给定默认组合。</summary>
+    private HotkeyService? RegisterOrFallback(IntPtr hwnd, string spec, uint defMods, uint defVk,
+        int id, string defLabel)
+    {
+        if (!HotkeyPresets.TryParse(spec, out var mods, out var vk))
+            (mods, vk) = (defMods, defVk);
         try
         {
-            _hotkey = new HotkeyService(hwnd, mods, vk);
+            return new HotkeyService(hwnd, mods, vk, id);
         }
         catch
         {
-            // 组合被占用：回退默认并提示
-            _hotkey = new HotkeyService(hwnd, HotkeyService.ModAlt, 0x20u);
-            StatusText.Text = $"热键 {settings.Hotkey} 被占用，已回退 Alt+Space";
+            try
+            {
+                return new HotkeyService(hwnd, defMods, defVk, id);
+            }
+            catch
+            {
+                StatusText.Text = $"热键 {spec} 与默认 {defLabel} 均被占用，未注册";
+                return null;
+            }
         }
     }
 
@@ -55,7 +76,15 @@ public partial class MainWindow : Window
     {
         if (msg == HotkeyService.WmHotkey)
         {
-            ToggleVisibility();
+            switch (wParam.ToInt32())
+            {
+                case HotkeyService.JobsHotkeyId:
+                    JobsRequested?.Invoke();
+                    break;
+                default:
+                    ToggleVisibility();
+                    break;
+            }
             handled = true;
         }
         return IntPtr.Zero;
@@ -95,7 +124,9 @@ public partial class MainWindow : Window
     {
         Placeholder.Visibility = string.IsNullOrEmpty(InputBox.Text)
             ? Visibility.Visible : Visibility.Collapsed;
-        ModeHint.Text = InputBox.Text.StartsWith(">") ? "后台执行" : "";
+        var cmdText = InputBox.Text.StartsWith(">") ? InputBox.Text[1..].Trim() : "";
+        ModeHint.Text = InputBox.Text.StartsWith(">")
+            ? (cmdText.Length == 0 ? "历史命令" : "后台执行") : "";
         await RefreshAsync();
     }
 
@@ -109,11 +140,27 @@ public partial class MainWindow : Window
             if (q.StartsWith(">"))
             {
                 var cmd = q[1..].Trim();
+                // 即时命令永远排第一（用户输入什么就执行什么）
                 if (cmd.Length > 0) items.Add(ResultItem.RunCommand(cmd));
+
+                // 命令模式：拉历史命令。空输入=列出全部，有输入=子串匹配，去重后置后。
+                var hist = await DaemonClient.RequestAsync(new
+                {
+                    op = "history", kind = "command", query = cmd, limit = 30
+                });
+                foreach (var it in hist.GetProperty("items").EnumerateArray())
+                {
+                    var past = it.GetProperty("cmd").GetString() ?? "";
+                    var sub = it.TryGetProperty("subtitle", out var sb) ? sb.GetString() ?? "" : "";
+                    if (past.Length == 0) continue;
+                    if (items.Any(i => string.Equals(i.Cmd, past, StringComparison.OrdinalIgnoreCase))) continue;
+                    items.Add(ResultItem.Command(past, sub));
+                }
             }
             else
             {
                 var data = await DaemonClient.RequestAsync(new { op = "search", query = q });
+                var seenLinks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var it in data.GetProperty("items").EnumerateArray())
                 {
                     // daemon 未带 kind 时按旧的「目录」处理，保持向后兼容
@@ -123,7 +170,14 @@ public partial class MainWindow : Window
                         var title = it.GetProperty("title").GetString() ?? "";
                         var url = it.GetProperty("url").GetString() ?? "";
                         var subtitle = it.TryGetProperty("subtitle", out var sb) ? sb.GetString() ?? "" : "";
-                        if (url.Length > 0) items.Add(ResultItem.Link(title, url, subtitle));
+                        if (url.Length == 0 || !seenLinks.Add(url)) continue;
+                        items.Add(ResultItem.Link(title, url, subtitle));
+                    }
+                    else if (kind == "command")
+                    {
+                        var past = it.GetProperty("cmd").GetString() ?? "";
+                        var sub = it.TryGetProperty("subtitle", out var sb) ? sb.GetString() ?? "" : "";
+                        if (past.Length > 0) items.Add(ResultItem.Command(past, sub));
                     }
                     else
                     {
@@ -227,7 +281,9 @@ public partial class MainWindow : Window
                     break;
                 }
                 case ResultKind.RunCommand:
+                case ResultKind.Command:
                 {
+                    // 即时命令与历史命令都走后台执行；daemon 的 run 自动记入命令历史。
                     var data = await DaemonClient.RequestAsync(new { op = "run", cmd = it.Cmd });
                     var job = data.GetProperty("job");
                     int id = job.GetProperty("id").GetInt32();
@@ -238,6 +294,11 @@ public partial class MainWindow : Window
                 }
                 case ResultKind.Link:
                 {
+                    // 记录打开过的链接（fire-and-forget），供后续优先匹配
+                    _ = DaemonClient.RequestAsync(new
+                    {
+                        op = "record_activity", kind = "link", value = it.Url, title = it.Title
+                    });
                     // UseShellExecute=true → 交给系统默认浏览器，不硬编码 chrome/edge
                     Process.Start(new ProcessStartInfo(it.Url) { UseShellExecute = true });
                     Hide();

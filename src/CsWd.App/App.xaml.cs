@@ -51,16 +51,56 @@ public partial class App : System.Windows.Application
 
         var win = new MainWindow();
         _mainWin = win;
-        win.ShowAndFocus();
+        // 静默启动：只驻留托盘 + 注册热键，不弹出搜索框（非静默时照旧唤起）。
+        if (!_settings.SilentStart) win.ShowAndFocus();
         win.ApplySettings(_settings);
         win.ApplyHotkey(_settings);
+        win.JobsRequested += OpenJobs;
 
         // 托盘常驻
         _tray = new TrayService(_settings.Hotkey);
         _tray.ShowRequested += win.ShowAndFocus;
         _tray.JobsRequested += OpenJobs;
+        _tray.BlackoutRequested += EnterBlackout;
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += ExitApp;
+    }
+
+    private BlackoutWindow? _blackoutWin;
+    private int? _brightnessBeforeBlackout;
+
+    /// <summary>
+    /// 挂机黑屏：全屏纯黑 + 内屏亮度压到最低；任意键 / 鼠标点击退出并恢复亮度。
+    /// 亮度读不到（台式机 / 外接屏）也照常黑屏，只是不调光。
+    /// </summary>
+    private void EnterBlackout()
+    {
+        if (_blackoutWin != null)
+        {
+            _blackoutWin.Activate();
+            return;
+        }
+
+        _brightnessBeforeBlackout = BrightnessService.Capture();
+
+        var bw = new BlackoutWindow();
+        _blackoutWin = bw;
+        bw.Dismissed += () =>
+        {
+            _blackoutWin = null;
+            RestoreBrightness();
+        };
+
+        bw.Enter();            // 先把屏幕盖黑（即时见效）
+        BrightnessService.TrySet(0); // 再压亮度（WMI 调用有百毫秒级开销，此时已经全黑）
+    }
+
+    /// <summary>恢复进入挂机模式前的亮度；没读到过就什么都不做（幂等）。</summary>
+    private void RestoreBrightness()
+    {
+        if (_brightnessBeforeBlackout is not int brightness) return;
+        _brightnessBeforeBlackout = null;
+        BrightnessService.TrySet(brightness);
     }
 
     private JobsWindow? _jobsWin;
@@ -99,8 +139,16 @@ public partial class App : System.Windows.Application
 
     private void ExitApp()
     {
+        _blackoutWin?.Close(); // 窗口关闭时恢复亮度
+        RestoreBrightness();   // 兜底：窗口已不在也把亮度还原
         _tray?.Dispose();
         Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        RestoreBrightness(); // 任何路径退出都不把屏幕留在最暗
+        base.OnExit(e);
     }
 
     internal static void LogCrash(object exception)
