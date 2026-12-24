@@ -27,13 +27,19 @@ public static class DaemonClient
     public static void EnsureDaemon()
     {
         if (Alive) return;
-        var candidates = new[]
+        var candidates = new List<string>(4)
         {
+            // winget portable / 解压即用 / 发布目录：与 App 同目录随 zip 一起分发
+            Path.Combine(AppContext.BaseDirectory, "cs-wd-daemon.exe"),
+            // winget portable 通过 Links\cs-wd.exe 符号链接启动时，BaseDirectory 指向 Links；
+            // 解析真实 exe 目录才能找到包目录里的 daemon
+            ResolveExeDirDaemon(Environment.ProcessPath),
+            // 固定安装位置（publish.ps1 / dev.ps1 布局）
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cs-wd", "cs-wd-daemon.exe"),
             // 开发期：仓库根 bin/cs-wd-daemon.exe（BaseDirectory = src/CsWd.App/bin/<cfg>/<tfm>/）
             Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "bin", "cs-wd-daemon.exe")),
         };
-        foreach (var exe in candidates.Where(File.Exists))
+        foreach (var exe in candidates.Where(p => !string.IsNullOrEmpty(p) && File.Exists(p)))
         {
             try
             {
@@ -41,6 +47,21 @@ public static class DaemonClient
                 return;
             }
             catch { /* 忽略，继续找下一个 */ }
+        }
+    }
+
+    private static string? ResolveExeDirDaemon(string? processPath)
+    {
+        if (string.IsNullOrEmpty(processPath)) return null;
+        try
+        {
+            var target = File.ResolveLinkTarget(processPath, returnFinalTarget: true);
+            var dir = target is null ? Path.GetDirectoryName(processPath) : Path.GetDirectoryName(target.FullName);
+            return string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, "cs-wd-daemon.exe");
+        }
+        catch
+        {
+            return null;
         }
     }
 

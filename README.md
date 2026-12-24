@@ -77,6 +77,12 @@ powershell -ExecutionPolicy Bypass -File tools\dev.ps1 -Mode publish -Configurat
 
 **每次改完都必须跑 ``publish.ps1``。** 只 ``dotnet build`` 不会更新开始菜单实际拉起的位置，下次启动仍是旧版本。
 
+## winget 分发
+
+清单（`ZHLX2005.cs-wd`，zip + portable nested，依赖 .NET 8 桌面运行时）在 `winget/ZHLX2005/cs-wd/<版本>/`，
+由 `tools\winget.ps1 -Version <版本>` 从 GitHub release 资产生成并 `winget validate`。
+现状、阻塞项（需含 daemon 同目录查找修复的下一版 release 才能提交）、发版后提交 winget-pkgs PR 的 SOP 见 [`docs/WINGET.md`](docs/WINGET.md)。
+
 ## 启动 / Windows 搜索
 
 固定安装布局（不随版本变化）：
