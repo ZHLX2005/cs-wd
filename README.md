@@ -79,9 +79,10 @@ powershell -ExecutionPolicy Bypass -File tools\dev.ps1 -Mode publish -Configurat
 
 ## winget 分发
 
-清单（`ZHLX2005.cs-wd`，zip + portable nested，依赖 .NET 8 桌面运行时）在 `winget/ZHLX2005/cs-wd/<版本>/`，
+清单（`ZHLX2005.cs-wd`，zip + portable nested + `PortableCommandAlias: cs-wd`，依赖 .NET 8 桌面运行时）在 `winget/ZHLX2005/cs-wd/0.4.2/`，
 由 `tools\winget.ps1 -Version <版本>` 从 GitHub release 资产生成并 `winget validate`。
-现状、阻塞项（需含 daemon 同目录查找修复的下一版 release 才能提交）、发版后提交 winget-pkgs PR 的 SOP 见 [`docs/WINGET.md`](docs/WINGET.md)。
+release 产物为单文件发布（`PublishSingleFile=true`，zip 内 `CsWd.App.exe` + `cs-wd-daemon.exe`），以兼容 winget 的 Links 符号链接启动。
+已提交 PR：<https://github.com/microsoft/winget-pkgs/pull/516243>（待 owner 签 CLA）；实测记录、坑与后续 SOP 见 [`docs/WINGET.md`](docs/WINGET.md)。
 
 ## 启动 / Windows 搜索
 

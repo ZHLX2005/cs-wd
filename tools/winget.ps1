@@ -67,21 +67,37 @@ if ([string]::IsNullOrWhiteSpace($Tag)) { $Tag = "v$Version" }
 if ([string]::IsNullOrWhiteSpace($AssetName)) { $AssetName = "cs-wd-$Version-win-x64.zip" }
 if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path $root "winget\$Publisher\$PackageName\$Version" }
 
-# 1. 查询 release（拿资产 URL 和发布日期）；失败也继续，用可推导的 URL
+# 1. 查询 release（拿资产 URL 和发布日期）；没给 -Sha256 时 release/资产缺失会直接报错，避免生成指向 404 的清单
 $release = $null
-try {
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/$Tag" `
-        -Headers @{ 'User-Agent' = 'cs-wd-winget-script' } -TimeoutSec 20
-}
-catch {
-    Write-Warning "查询 GitHub release 失败（$Tag）：$($_.Exception.Message)"
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/$Tag" `
+            -Headers @{ 'User-Agent' = 'cs-wd-winget-script' } -TimeoutSec 20
+        break
+    }
+    catch {
+        if ($attempt -eq 3) {
+            Write-Warning "查询 GitHub release 失败（$Tag）：$($_.Exception.Message)"
+        }
+        else {
+            Start-Sleep -Seconds (2 * $attempt)
+        }
+    }
 }
 
 $installerUrl = "https://github.com/$Repo/releases/download/$Tag/$AssetName"
+$asset = $null
 if ($release -and $release.assets) {
     $asset = $release.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
     if ($asset -and $asset.browser_download_url) { $installerUrl = $asset.browser_download_url }
-    else { Write-Warning "release $Tag 里没找到资产 $AssetName，仍按约定 URL 填写" }
+}
+if ([string]::IsNullOrWhiteSpace($Sha256)) {
+    if (-not $release) {
+        throw "查询 GitHub release 失败（$Tag）：发版后再生成清单，或显式传 -Sha256 / -ReleaseDate"
+    }
+    if (-not $asset) {
+        throw "release $Tag 里没找到资产 $AssetName：发版后再生成清单，或显式传 -Sha256"
+    }
 }
 
 if ([string]::IsNullOrWhiteSpace($ReleaseDate)) {
@@ -93,12 +109,45 @@ if ([string]::IsNullOrWhiteSpace($ReleaseDate)) {
     }
 }
 
-# 2. 计算 SHA256（没给就下载资产）
+# 2. 计算 SHA256（没给就下载资产；Invoke-WebRequest 失败时回退 curl.exe / gh release download，带重试）
 if ([string]::IsNullOrWhiteSpace($Sha256)) {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("cs-wd-winget-" + [guid]::NewGuid().ToString('N') + ".zip")
     try {
         Write-Host "==> 下载 $installerUrl" -ForegroundColor Cyan
-        Invoke-WebRequest -Uri $installerUrl -OutFile $tmp -UseBasicParsing
+        $downloaded = $false
+        for ($attempt = 1; $attempt -le 3 -and -not $downloaded; $attempt++) {
+            try {
+                if ($attempt -gt 1) { Write-Host "    重试下载（第 $attempt 次）" -ForegroundColor Yellow }
+                Invoke-WebRequest -Uri $installerUrl -OutFile $tmp -UseBasicParsing -TimeoutSec 300
+                if ((Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) { $downloaded = $true }
+            }
+            catch {
+                Write-Warning "下载失败：$($_.Exception.Message)"
+                if ($attempt -eq 3 -and (Get-Command curl.exe -ErrorAction SilentlyContinue)) {
+                    Write-Host '    尝试 curl.exe 回退下载' -ForegroundColor Yellow
+                    & curl.exe -L --fail --silent --show-error --retry 2 --connect-timeout 30 --max-time 900 -o $tmp $installerUrl
+                    if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) { $downloaded = $true }
+                }
+                if (-not $downloaded -and $attempt -eq 3 -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+                    Write-Host '    尝试 gh release download 回退下载' -ForegroundColor Yellow
+                    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("cs-wd-winget-gh-" + [guid]::NewGuid().ToString('N'))
+                    New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+                    try {
+                        & gh release download $Tag -R $Repo -p $AssetName -D $tmpDir --clobber
+                        $ghFile = Join-Path $tmpDir $AssetName
+                        if ($LASTEXITCODE -eq 0 -and (Test-Path $ghFile) -and (Get-Item $ghFile).Length -gt 0) {
+                            Move-Item -Path $ghFile -Destination $tmp -Force
+                            $downloaded = $true
+                        }
+                    }
+                    finally {
+                        if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
+                    }
+                }
+                if (-not $downloaded -and $attempt -lt 3) { Start-Sleep -Seconds (2 * $attempt) }
+            }
+        }
+        if (-not $downloaded) { throw "下载资产失败：$installerUrl（可改用 -Sha256 直接给定哈希）" }
         $Sha256 = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash
     }
     finally {
@@ -131,6 +180,7 @@ InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
 - RelativeFilePath: CsWd.App.exe
+  PortableCommandAlias: cs-wd
 UpgradeBehavior: uninstallPrevious
 Commands:
 - cs-wd

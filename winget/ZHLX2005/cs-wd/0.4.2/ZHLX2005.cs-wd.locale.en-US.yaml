@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: ZHLX2005.cs-wd
-PackageVersion: 0.4.0
+PackageVersion: 0.4.2
 PackageLocale: en-US
 Publisher: ZHLX2005
 PublisherUrl: https://github.com/ZHLX2005
@@ -23,6 +23,6 @@ Tags:
 - powertoys
 - wpf
 - rust
-ReleaseNotesUrl: https://github.com/ZHLX2005/cs-wd/releases/tag/v0.4.0
+ReleaseNotesUrl: https://github.com/ZHLX2005/cs-wd/releases/tag/v0.4.2
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
