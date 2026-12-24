@@ -266,13 +266,24 @@ impl JobTable {
         if targets.is_empty() {
             return;
         }
-        let sampled: Vec<(u64, TreeSample, bool)> = targets
-            .into_iter()
-            .map(|(id, pid, group, root_exited)| {
-                let s = sample_job(group.as_deref(), pid);
-                (id, s, root_exited && s.process_count == 0)
-            })
-            .collect();
+        // Win32 枚举/OpenProcess 是阻塞调用，放到 blocking 线程池，避免卡住 tokio worker
+        let sampled: Vec<(u64, TreeSample, bool)> = match tokio::task::spawn_blocking(move || {
+            targets
+                .into_iter()
+                .map(|(id, pid, group, root_exited)| {
+                    let s = sample_job(group.as_deref(), pid);
+                    (id, s, root_exited && s.process_count == 0)
+                })
+                .collect::<Vec<_>>()
+        })
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(error = %e, "memory sampler task failed");
+                return;
+            }
+        };
         let at = now_ms();
         let mut jobs = self.jobs.lock().await;
         for (id, sample, dead) in sampled {
