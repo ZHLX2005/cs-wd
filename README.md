@@ -63,7 +63,19 @@ cargo build --release --manifest-path src/cs-wd-daemon/Cargo.toml
 
 常用参数：`-NoRestart`（发布后不重启）、`-Keep 5`（多留几个旧版本）。
 
-**每次改完都必须跑 `publish.ps1`。** 只 `dotnet build` 不会更新开始菜单实际拉起的位置，下次启动仍是旧版本。
+**开发时想让全局 `cs-wd` 始终跑最新构建**（Win+R / Win+S / 命令行 `cs-wd` 一致）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\dev.ps1            # 构建并 link 到全局入口（默认 Debug，最快）
+powershell -ExecutionPolicy Bypass -File tools\dev.ps1 -NoDaemon  # 只改 WPF 时跳过 Rust daemon
+powershell -ExecutionPolicy Bypass -File tools\dev.ps1 -Mode publish -Configuration Release  # 切回正式 release
+```
+
+`tools\dev.ps1` 会写 `%LOCALAPPDATA%\cs-wd\dev.txt` 指向仓库构建产物；shim 解析顺序为
+`dev.txt` → `latest.txt` → `releases\`，并把 shim 同步到固定入口、注册 App Paths / 用户 PATH / 开机自启。
+常驻实例不会自动重启（单实例互斥体 + 全局热键冲突）：改完代码后托盘右键「退出」，再 `Win+R` → `cs-wd` 即加载新构建。
+
+**每次改完都必须跑 ``publish.ps1``。** 只 ``dotnet build`` 不会更新开始菜单实际拉起的位置，下次启动仍是旧版本。
 
 ## 启动 / Windows 搜索
 
@@ -71,7 +83,8 @@ cargo build --release --manifest-path src/cs-wd-daemon/Cargo.toml
 
 | 路径 | 作用 |
 | --- | --- |
-| `%LOCALAPPDATA%\cs-wd\cs-wd.exe` | 稳定 shim，快捷方式 / `Win+R` 应指向它 |
+| `%LOCALAPPDATA%\cs-wd\cs-wd.exe` | 稳定 shim，快捷方式 / `Win+R` / PATH 应指向它 |
+| `%LOCALAPPDATA%\cs-wd\dev.txt` | 可选开发指针（由 `tools\dev.ps1` 写入），存在时优先于 `latest.txt` |
 | `%LOCALAPPDATA%\cs-wd\latest.txt` | 指向最新 release 的 exe（相对 dataDir 或绝对路径） |
 | `%LOCALAPPDATA%\cs-wd\releases\<时间戳>_v<版本>\` | 各版本 publish 产物 |
 | `%LOCALAPPDATA%\cs-wd\cs-wd-daemon.exe` | Rust daemon |
@@ -79,6 +92,7 @@ cargo build --release --manifest-path src/cs-wd-daemon/Cargo.toml
 
 shim（源码 `tools/shim/`，WinExe，约 150 KB）不随版本变化，解析顺序：
 
+0. `dev.txt` 里写的开发构建路径（由 `tools\dev.ps1` 写入，不存在则跳过）
 1. `latest.txt` 里写的路径（不存在或损坏则跳过）
 2. `releases\` 下目录名（时间戳）最新的、含 `CsWd.App.exe` 的版本
 
