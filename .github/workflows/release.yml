@@ -72,7 +72,9 @@ jobs:
       - name: Build app (WPF)
         shell: pwsh
         run: |
-          dotnet publish src/CsWd.App/CsWd.App.csproj -c Release -o publish -r win-x64 --self-contained false
+          # winget portable 用 Links\cs-wd.exe 符号链接启动；多文件 apphost 会按符号链接所在目录
+          # 去找 CsWd.App.dll（找不到直接报错），所以 release 产物打成单文件（仅 exe，仍依赖 .NET 8 运行时）。
+          dotnet publish src/CsWd.App/CsWd.App.csproj -c Release -o publish -r win-x64 --self-contained false -p:PublishSingleFile=true
           if (-not (Test-Path publish/CsWd.App.exe)) { throw "publish 产物缺失 CsWd.App.exe" }
 
       - name: Package
