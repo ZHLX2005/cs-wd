@@ -53,6 +53,9 @@
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
+                                    <TextBlock Text="{Binding MemText}" FontSize="12" Margin="14,4,0,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:Button Content="日志" Appearance="Secondary" Click="Log_Click" Margin="0,0,8,0"

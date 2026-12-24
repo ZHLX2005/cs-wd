@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -8,6 +9,38 @@ using System.Windows.Threading;
 
 namespace CsWd;
 
+/// <summary>daemon jobs 响应里 mem 字段的展示格式化（旧 daemon 无此字段时返回空串）。</summary>
+public static class JobMemory
+{
+    private static long Kb(JsonElement mem, string name) =>
+        mem.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
+
+    private static string Mb(long kb) =>
+        (kb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+
+    /// <summary>后台任务窗口用：当前 / 峰 / 谷 / 进程数。</summary>
+    public static string Summarize(JsonElement job, bool exited)
+    {
+        if (!job.TryGetProperty("mem", out var mem) || mem.ValueKind != JsonValueKind.Object) return "";
+        long samples = Kb(mem, "samples"), peak = Kb(mem, "peakKb"), valley = Kb(mem, "valleyKb");
+        long current = Kb(mem, "currentKb"), procs = Kb(mem, "procs");
+        if (samples <= 0 || peak <= 0) return "";
+        var procText = procs > 0 ? $" · {procs} 进程" : "";
+        return exited
+            ? $"内存 峰 {Mb(peak)} / 谷 {Mb(valley)}{procText}"
+            : $"内存 {Mb(current)} · 峰 {Mb(peak)} / 谷 {Mb(valley)}{procText}";
+    }
+
+    /// <summary>搜索框运行中任务副标题用：只给当前内存（有峰值时带上）。</summary>
+    public static string Short(JsonElement job)
+    {
+        if (!job.TryGetProperty("mem", out var mem) || mem.ValueKind != JsonValueKind.Object) return "";
+        long samples = Kb(mem, "samples"), peak = Kb(mem, "peakKb"), current = Kb(mem, "currentKb");
+        if (samples <= 0 || peak <= 0 || current <= 0) return "";
+        return $"内存 {Mb(current)}（峰 {Mb(peak)}）";
+    }
+}
+
 public class JobRow
 {
     public long Id { get; init; }
@@ -16,6 +49,7 @@ public class JobRow
     public bool Running { get; init; }
     public string StatusText { get; init; } = "";
     public string MetaText { get; init; } = "";
+    public string MemText { get; init; } = "";
     public string KillLabel { get; init; } = "结束";
     public Wpf.Ui.Controls.ControlAppearance KillAppearance { get; init; } = Wpf.Ui.Controls.ControlAppearance.Danger;
     public System.Windows.Media.Brush StatusBrush { get; init; } = System.Windows.Media.Brushes.DimGray;
@@ -64,6 +98,7 @@ public partial class JobsWindow : Wpf.Ui.Controls.FluentWindow
                     StatusText = exited ? $"已退出 (code {code})" : "运行中",
                     StatusBrush = exited ? System.Windows.Media.Brushes.DimGray : System.Windows.Media.Brushes.MediumSeaGreen,
                     MetaText = $"#{id} · PID {pid} · {DateTimeOffset.FromUnixTimeMilliseconds(startedMs).LocalDateTime:HH:mm:ss} · {log}",
+                    MemText = JobMemory.Summarize(j, exited),
                     KillLabel = exited ? "清除" : "结束",
                     KillAppearance = exited ? Wpf.Ui.Controls.ControlAppearance.Secondary : Wpf.Ui.Controls.ControlAppearance.Danger,
                 });

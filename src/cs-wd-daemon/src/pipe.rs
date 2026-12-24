@@ -15,11 +15,19 @@ use crate::vscode::VscodeRecent;
 
 pub const PIPE_NAME: &str = r"\\.\pipe\cs-wd-daemon";
 
+/// 实际使用的管道名。可用 `CS_WD_DAEMON_PIPE` 覆盖（隔离测试 / 多实例调试用）。
+pub fn pipe_name() -> String {
+    std::env::var("CS_WD_DAEMON_PIPE").unwrap_or_else(|_| PIPE_NAME.to_string())
+}
+
 pub struct Daemon {
     pub history: Arc<tokio::sync::Mutex<History>>,
     pub activity: Arc<tokio::sync::Mutex<Activity>>,
     pub jobs: Arc<JobTable>,
     pub vscode: VscodeRecent,
+    /// 收到 shutdown 后置位；连接任务写完响应后 notify，accept 循环退出。
+    pub stop: std::sync::atomic::AtomicBool,
+    pub shutdown: tokio::sync::Notify,
 }
 
 impl Daemon {
@@ -172,22 +180,36 @@ impl Daemon {
                 Ok(v) => Response::ok(v),
                 Err(e) => Response::err(e.to_string()),
             },
+            Request::Shutdown => {
+                // 结束全部后台任务（整组终止）并标记退出；daemon 退出时 Job Object
+                // 句柄关闭还会再兜底一次，保证不留孤儿进程。
+                let killed = self.jobs.kill_all().await;
+                self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                Response::ok(json!({ "shutdown": true, "killed": killed }))
+            }
         }
     }
 }
 
 pub async fn serve(daemon: Arc<Daemon>) -> anyhow::Result<()> {
+    let name = pipe_name();
     let mut server = ServerOptions::new()
         .first_pipe_instance(true)
-        .create(PIPE_NAME)
-        .with_context(|| format!("create pipe {PIPE_NAME}"))?;
-    tracing::info!("listening on {PIPE_NAME}");
+        .create(&name)
+        .with_context(|| format!("create pipe {name}"))?;
+    tracing::info!("listening on {name}");
 
     loop {
+        if daemon.stop.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
+        }
         // 先建好下一个 pending 实例再 accept 当前连接：
         // 否则 connect() 返回到 create() 之间有竞态窗口，并发客户端会踩空超时。
-        let next = ServerOptions::new().create(PIPE_NAME)?;
-        server.connect().await?;
+        let next = ServerOptions::new().create(&name)?;
+        tokio::select! {
+            r = server.connect() => { r?; }
+            _ = daemon.shutdown.notified() => { break; }
+        }
         let client = server;
         server = next;
 
@@ -202,18 +224,23 @@ pub async fn serve(daemon: Arc<Daemon>) -> anyhow::Result<()> {
                 let resp = daemon.handle_line(&line).await;
                 let mut out = serde_json::to_string(&resp).unwrap_or_default();
                 out.push('\n');
-                if writer.write_all(out.as_bytes()).await.is_err() {
+                let _ = writer.write_all(out.as_bytes()).await;
+                let _ = writer.flush().await;
+                // 响应写完后通知 accept 循环退出，确保调用方收到 shutdown 回执
+                if daemon.stop.load(std::sync::atomic::Ordering::SeqCst) {
+                    daemon.shutdown.notify_one();
                     break;
                 }
-                let _ = writer.flush().await;
             }
         });
     }
+    tracing::info!("daemon stopping");
+    Ok(())
 }
 
 /// 探测 daemon 是否已在运行
 pub async fn probe_alive() -> bool {
-    match ClientOptions::new().open(PIPE_NAME) {
+    match ClientOptions::new().open(pipe_name()) {
         Ok(_c) => true,
         Err(e) if e.raw_os_error() == Some(2) => false, // ERROR_FILE_NOT_FOUND
         Err(_) => true,                                  // 忙/拒绝 = 有实例

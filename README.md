@@ -20,7 +20,9 @@
 | 执行命令 → 后台 | 输入 `! <命令>` 回车，daemon spawn 子进程（无窗口），stdout/stderr 落盘日志 |
 | 日志留存 | `%LOCALAPPDATA%\cs-wd\logs\<jobId>.log`，按 jobId 可查询；搜索结果里点运行中任务可看前 5 行 + 后 5 行日志预览 |
 | 命令执行模式 | 设置 →「搜索」可选「原型模式」（每次新起一个）或「单例模式」（同一命令先结束旧实例再启动） |
-| 任务管理 | `jobs` / `kill <id>`（参考 openai/codex 的 codex-rs exec 模块） |
+| 任务管理 | `jobs` / `kill <id>`（参考 openai/codex 的 codex-rs exec 模块）；每个任务一个 Windows Job Object，结束即整组 `TerminateJobObject` |
+| 后台任务内存监控 | daemon 每秒汇总任务**整棵进程树**（Job Object 内全部进程）的 WorkingSet，记录当前 / 峰 / 谷值与进程数；后台任务窗口和搜索框的运行中任务都能看到 |
+| 退出清理 | 托盘右键「退出」时通知 daemon 结束全部后台任务后退出；daemon 崩溃 / 被强杀时由 Job Object（`KILL_ON_JOB_CLOSE`）兜底杀光成员，不再残留孤儿进程 |
 | 浏览器链接搜索 | 读 br-tb 的本地数据湖（分组收藏 / 时间线快照 / 会话录制），模糊匹配后回车用默认浏览器打开。链路契约见 `docs/QUICKGET.md` |
 | 打开方式可配 | 目录结果可选 资源管理器 / VSCode / PowerShell / Windows Terminal / 命令提示符 / 自定义命令模板（`{path}` 占位）；**回车 / 双击** 与 **Ctrl+回车 / Ctrl+点击** 分别配置，Shift 不再占用 |
 | 挂机黑屏 | 托盘右键 →「挂机黑屏」：全屏纯黑 + 内屏亮度压到最低；**任意键 / 鼠标点击**退出并恢复亮度，鼠标移动（含滚轮）不退出，防床边误碰 |

@@ -65,6 +65,37 @@ public static class DaemonClient
         }
     }
 
+    /// <summary>
+    /// 要求 daemon 结束全部后台任务并退出（App 退出时调用）。
+    /// 发完 shutdown 请求后轮询管道直到消失（最多等待 <paramref name="waitMs"/>），
+    /// 避免旧 daemon 还占着管道名、下次启动误判为「已在运行」。
+    /// daemon 未运行或已退出时静默返回。
+    /// </summary>
+    public static void Shutdown(int waitMs = 2000)
+    {
+        NamedPipeClientStream? pipe = null;
+        try
+        {
+            pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            pipe.Connect(400);
+            var bytes = Encoding.UTF8.GetBytes("{\"op\":\"shutdown\"}\n");
+            pipe.Write(bytes, 0, bytes.Length);
+            pipe.Flush();
+
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < waitMs && Alive)
+                Thread.Sleep(40);
+        }
+        catch
+        {
+            /* daemon 没在跑 / 连接失败：无需清理 */
+        }
+        finally
+        {
+            pipe?.Dispose();
+        }
+    }
+
     /// <summary>发送一个请求对象，返回响应 JSON 文档。失败抛异常。连接竞态时自动重试。</summary>
     public static async Task<JsonElement> RequestAsync(object request, CancellationToken ct = default)
     {

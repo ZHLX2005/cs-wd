@@ -7,6 +7,7 @@ mod activity;
 mod exec;
 mod history;
 mod lake;
+mod mem;
 mod pipe;
 mod protocol;
 mod vscode;
@@ -39,13 +40,17 @@ async fn main() -> anyhow::Result<()> {
     let dir = data_dir();
     let hist = history::History::load(&dir).context("load history")?;
     let activity = activity::Activity::load(&dir).context("load activity")?;
-    let jobs = exec::JobTable::new(dir.join("logs"))?;
+    let jobs = Arc::new(exec::JobTable::new(dir.join("logs"))?);
+    // 每秒汇总一次每个后台任务进程树的内存（当前 / 峰 / 谷）
+    jobs.spawn_sampler(std::time::Duration::from_secs(1));
 
     let daemon = Arc::new(pipe::Daemon {
         history: Arc::new(tokio::sync::Mutex::new(hist)),
         activity: Arc::new(tokio::sync::Mutex::new(activity)),
-        jobs: Arc::new(jobs),
+        jobs,
         vscode: vscode::VscodeRecent::new(),
+        stop: std::sync::atomic::AtomicBool::new(false),
+        shutdown: tokio::sync::Notify::new(),
     });
 
     tracing::info!("cs-wd-daemon {} started, data dir: {}", env!("CARGO_PKG_VERSION"), dir.display());

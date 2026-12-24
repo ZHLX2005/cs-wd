@@ -29,6 +29,8 @@ pub enum Request {
     Log { id: u64, tail: Option<usize>, head: Option<usize> },
     /// 从任务表清除一条已退出的任务（不动日志文件）
     Forget { id: u64 },
+    /// 结束全部后台任务并让 daemon 退出（App 退出时调用；幂等）
+    Shutdown,
 }
 
 #[derive(Debug, Serialize)]

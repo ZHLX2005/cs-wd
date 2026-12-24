@@ -51,12 +51,14 @@ public class ResultItem
     };
 
     /// <summary>正在运行的后台任务（monitor）：回车 / 单击看日志预览，绝不重新执行。</summary>
-    public static ResultItem RunningJob(long id, string cmd, long? pid, string logPath) => new()
+    public static ResultItem RunningJob(long id, string cmd, long? pid, string logPath, string memText = "") => new()
     {
         Icon = "▶", Kind = ResultKind.Job, Cmd = cmd, JobId = id, LogPath = logPath,
         TagText = "运行中",
         Title = cmd,
-        Subtitle = $"后台任务 #{id} · PID {(pid is long p ? p.ToString() : "-")} · 回车查看日志预览",
+        Subtitle = $"后台任务 #{id} · PID {(pid is long p ? p.ToString() : "-")}"
+                   + (memText.Length > 0 ? $" · {memText}" : "")
+                   + " · 回车查看日志预览",
     };
 
     /// <summary>br-tb 数据湖里的链接；回车交给系统默认浏览器。</summary>

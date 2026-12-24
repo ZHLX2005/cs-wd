@@ -142,6 +142,8 @@ public partial class App : System.Windows.Application
         _blackoutWin?.Close(); // 窗口关闭时恢复亮度
         RestoreBrightness();   // 兜底：窗口已不在也把亮度还原
         _tray?.Dispose();
+        // 退出即收尾：daemon 结束全部后台任务（整棵进程树）后自行退出，避免残留
+        DaemonClient.Shutdown();
         Shutdown();
     }
 

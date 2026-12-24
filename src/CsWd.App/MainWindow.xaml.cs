@@ -258,7 +258,7 @@ public partial class MainWindow : Window
             var id = j.TryGetProperty("id", out var idEl) ? idEl.GetInt64() : 0;
             long? pid = j.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt64() : null;
             var log = j.TryGetProperty("log", out var l) ? l.GetString() ?? "" : "";
-            items.Add(ResultItem.RunningJob(id, cmd, pid, log));
+            items.Add(ResultItem.RunningJob(id, cmd, pid, log, JobMemory.Short(j)));
             if (items.Count >= 10) break; // 列表不虚拟化，给 monitor 项设个上限
         }
         return items;
