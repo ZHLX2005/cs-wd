@@ -16,6 +16,9 @@ public partial class MainWindow : Window
     private int _seq;
     private AppSettings _settings = new();
 
+    /// <summary>命令模式前缀：`!` 后面的内容转后台执行（替代旧的 `>`）。</summary>
+    private const string CmdPrefix = "!";
+
     /// <summary>后台任务热键按下（App 据此打开后台窗口）。</summary>
     public event Action? JobsRequested;
 
@@ -124,8 +127,8 @@ public partial class MainWindow : Window
     {
         Placeholder.Visibility = string.IsNullOrEmpty(InputBox.Text)
             ? Visibility.Visible : Visibility.Collapsed;
-        var cmdText = InputBox.Text.StartsWith(">") ? InputBox.Text[1..].Trim() : "";
-        ModeHint.Text = InputBox.Text.StartsWith(">")
+        var cmdText = InputBox.Text.StartsWith(CmdPrefix) ? InputBox.Text[1..].Trim() : "";
+        ModeHint.Text = InputBox.Text.StartsWith(CmdPrefix)
             ? (cmdText.Length == 0 ? "历史命令" : "后台执行") : "";
         await RefreshAsync();
     }
@@ -137,25 +140,21 @@ public partial class MainWindow : Window
         var items = new List<ResultItem>();
         try
         {
-            if (q.StartsWith(">"))
+            if (q.StartsWith(CmdPrefix))
             {
                 var cmd = q[1..].Trim();
                 // 即时命令永远排第一（用户输入什么就执行什么）
                 if (cmd.Length > 0) items.Add(ResultItem.RunCommand(cmd));
+
+                // 正在运行的后台任务（monitor 项），排在历史命令之前
+                items.AddRange(await FetchRunningJobsAsync(cmd));
 
                 // 命令模式：拉历史命令。空输入=列出全部，有输入=子串匹配，去重后置后。
                 var hist = await DaemonClient.RequestAsync(new
                 {
                     op = "history", kind = "command", query = cmd, limit = 30
                 });
-                foreach (var it in hist.GetProperty("items").EnumerateArray())
-                {
-                    var past = it.GetProperty("cmd").GetString() ?? "";
-                    var sub = it.TryGetProperty("subtitle", out var sb) ? sb.GetString() ?? "" : "";
-                    if (past.Length == 0) continue;
-                    if (items.Any(i => string.Equals(i.Cmd, past, StringComparison.OrdinalIgnoreCase))) continue;
-                    items.Add(ResultItem.Command(past, sub));
-                }
+                AppendHistoryCommands(items, hist);
             }
             else
             {
@@ -187,6 +186,23 @@ public partial class MainWindow : Window
                     }
                 }
 
+                // 正在运行的后台任务也作为搜索结果（monitor 项），排在静态结果之后
+                items.AddRange(await FetchRunningJobsAsync(q));
+
+                // 无输入时也列出历史命令（排在最近目录 / 运行中任务之后）
+                if (q.Length == 0)
+                {
+                    try
+                    {
+                        var hist = await DaemonClient.RequestAsync(new
+                        {
+                            op = "history", kind = "command", query = "", limit = 20
+                        });
+                        AppendHistoryCommands(items, hist);
+                    }
+                    catch { /* 历史拉不到不影响目录结果 */ }
+                }
+
                 // 直接输入一个已存在的目录路径时也能打开：搜索结果不必依赖历史 / VSCode 最近
                 AddTypedPath(items, q);
             }
@@ -199,6 +215,53 @@ public partial class MainWindow : Window
 
         ResultList.ItemsSource = items;
         if (items.Count > 0) ResultList.SelectedIndex = 0;
+    }
+
+    /// <summary>把 daemon 的 history 响应追加成历史命令项（与已有命令去重）。</summary>
+    private static void AppendHistoryCommands(List<ResultItem> items, JsonElement hist)
+    {
+        if (!hist.TryGetProperty("items", out var arr) || arr.ValueKind != JsonValueKind.Array) return;
+        foreach (var it in arr.EnumerateArray())
+        {
+            var past = it.TryGetProperty("cmd", out var c) ? c.GetString() ?? "" : "";
+            if (past.Length == 0) continue;
+            if (items.Any(i => string.Equals(i.Cmd, past, StringComparison.OrdinalIgnoreCase))) continue;
+            var sub = it.TryGetProperty("subtitle", out var sb) ? sb.GetString() ?? "" : "";
+            items.Add(ResultItem.Command(past, sub));
+        }
+    }
+
+    /// <summary>
+    /// 正在运行的后台任务（monitor 项）。query 为空列全部，否则按命令子串过滤；
+    /// 查不到（daemon 不可用）时返回空表，不影响其它结果。
+    /// </summary>
+    private static async Task<List<ResultItem>> FetchRunningJobsAsync(string query)
+    {
+        var items = new List<ResultItem>();
+        JsonElement data;
+        try
+        {
+            data = await DaemonClient.RequestAsync(new { op = "jobs" });
+        }
+        catch
+        {
+            return items;
+        }
+        if (!data.TryGetProperty("jobs", out var arr) || arr.ValueKind != JsonValueKind.Array) return items;
+
+        foreach (var j in arr.EnumerateArray())
+        {
+            if (j.TryGetProperty("exited", out var ex) && ex.ValueKind == JsonValueKind.True) continue;
+            var cmd = j.TryGetProperty("cmd", out var c) ? c.GetString() ?? "" : "";
+            if (cmd.Length == 0) continue;
+            if (query.Length > 0 && !cmd.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            var id = j.TryGetProperty("id", out var idEl) ? idEl.GetInt64() : 0;
+            long? pid = j.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt64() : null;
+            var log = j.TryGetProperty("log", out var l) ? l.GetString() ?? "" : "";
+            items.Add(ResultItem.RunningJob(id, cmd, pid, log));
+            if (items.Count >= 10) break; // 列表不虚拟化，给 monitor 项设个上限
+        }
+        return items;
     }
 
     /// <summary>
@@ -253,11 +316,19 @@ public partial class MainWindow : Window
 
     private void ResultList_MouseDoubleClick(object sender, MouseButtonEventArgs e) => _ = ExecuteCurrent();
 
-    /// <summary>Ctrl + 左键点击目录项 → 用「Ctrl+点击」配置的方式打开。</summary>
+    /// <summary>单击运行中任务 → 日志预览；Ctrl + 左键点击目录项 → 用「Ctrl+点击」配置的方式打开。</summary>
     private void ResultList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (!Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control)) return;
         if (ResultList.ContainerFromElement(e.OriginalSource as System.Windows.DependencyObject) is not ListBoxItem { Content: ResultItem it }) return;
+
+        if (it.Kind == ResultKind.Job)
+        {
+            OpenJobPreview(it);
+            e.Handled = true;
+            return;
+        }
+
+        if (!Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control)) return;
         if (it.Kind != ResultKind.Directory) return;
         OpenPath(it.Path, secondary: true);
         e.Handled = true;
@@ -284,7 +355,11 @@ public partial class MainWindow : Window
                 case ResultKind.Command:
                 {
                     // 即时命令与历史命令都走后台执行；daemon 的 run 自动记入命令历史。
-                    var data = await DaemonClient.RequestAsync(new { op = "run", cmd = it.Cmd });
+                    // mode 来自设置：prototype=每次新起一个，singleton=同命令先结束旧实例
+                    var data = await DaemonClient.RequestAsync(new
+                    {
+                        op = "run", cmd = it.Cmd, mode = _settings.CommandMode
+                    });
                     var job = data.GetProperty("job");
                     int id = job.GetProperty("id").GetInt32();
                     int? pid = job.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : null;
@@ -292,6 +367,10 @@ public partial class MainWindow : Window
                     StatusText.Text = $"job #{id} 已转后台 (pid {pid})  日志: {log}";
                     break;
                 }
+                case ResultKind.Job:
+                    // 运行中任务的 monitor 项：只看日志，绝不重新执行
+                    OpenJobPreview(it);
+                    break;
                 case ResultKind.Link:
                 {
                     // 记录打开过的链接（fire-and-forget），供后续优先匹配
@@ -310,6 +389,14 @@ public partial class MainWindow : Window
         {
             StatusText.Text = $"错误：{ex.Message}";
         }
+    }
+
+    /// <summary>打开运行中任务的日志预览（前 5 行 + 后 5 行），不重新执行命令。</summary>
+    private void OpenJobPreview(ResultItem it)
+    {
+        // 搜索框是 Topmost，不先隐藏会盖住预览窗
+        Hide();
+        new JobPreviewWindow(it.JobId, it.Cmd, it.LogPath).Show();
     }
 
     /// <summary>按设置里的主/副打开方式打开文件夹。</summary>

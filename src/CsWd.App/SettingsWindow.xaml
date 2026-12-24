@@ -250,6 +250,32 @@
                         </ui:Card>
 
                         <ui:Card Margin="0,10,0,0" Padding="14">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="⚡" FontSize="20" Width="22" TextAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                        <TextBlock Text="命令执行模式" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="同一条命令重复执行时：原型模式每次新起一个；单例模式先结束旧实例再重启"
+                                                   FontSize="12" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="36,10,0,0">
+                                    <RadioButton x:Name="PrototypeRb" Content="原型模式（每次新起）" GroupName="commandMode"
+                                                 FontSize="13" Margin="0,0,20,0"/>
+                                    <RadioButton x:Name="SingletonRb" Content="单例模式（先停旧再启动）" GroupName="commandMode"
+                                                 FontSize="13"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,10,0,0" Padding="14">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -260,7 +286,7 @@
                                 <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                                     <TextBlock Text="搜索历史" FontSize="14" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                    <TextBlock Text="执行过的命令与打开过的链接会被记录，输入 &gt; 查看历史命令"
+                                    <TextBlock Text="执行过的命令与打开过的链接会被记录；输入 ! 查看历史命令与运行中任务"
                                                FontSize="12" Margin="0,2,0,0"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>

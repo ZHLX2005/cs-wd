@@ -149,7 +149,26 @@ impl JobTable {
         }
     }
 
-    pub async fn log_tail(&self, id: u64, tail: usize) -> anyhow::Result<serde_json::Value> {
+    /// 找出「命令完全相同」的运行中任务（trim + 忽略大小写）：
+    /// 单例模式下先结束这些旧实例，再启动新实例。用子串匹配会误杀相似命令。
+    pub async fn running_ids_by_cmd(&self, cmd: &str) -> Vec<u64> {
+        let target = cmd.trim();
+        let jobs = self.jobs.lock().await;
+        jobs.values()
+            .filter(|j| !j.exited && j.cmd.trim().eq_ignore_ascii_case(target))
+            .map(|j| j.id)
+            .collect()
+    }
+
+    /// 读取任务日志。`lines` 是尾部 tail 行（日志查看器用）；
+    /// head / tail 字段供搜索结果里的头尾预览（前 N 行 + 后 N 行，中段省略）。
+    /// 日志文件不存在或读不到时按空日志处理，让刚 spawn 的任务也能预览。
+    pub async fn log_tail(
+        &self,
+        id: u64,
+        tail: usize,
+        head: usize,
+    ) -> anyhow::Result<serde_json::Value> {
         let path = {
             let jobs = self.jobs.lock().await;
             match jobs.get(&id) {
@@ -157,9 +176,84 @@ impl JobTable {
                 None => self.log_dir.join(format!("{id}.log")),
             }
         };
-        let data = std::fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
-        let lines: Vec<&str> = data.lines().collect();
-        let start = lines.len().saturating_sub(tail);
-        Ok(json!({ "id": id, "lines": &lines[start..] }))
+        let data = std::fs::read_to_string(&path).unwrap_or_default();
+        let all: Vec<&str> = data.lines().collect();
+        let total = all.len();
+        let lines: Vec<&str> = all[total.saturating_sub(tail)..].to_vec();
+        if head == 0 {
+            return Ok(json!({ "id": id, "total": total, "lines": lines }));
+        }
+        // 行数不超过 head + tail：一次给全，避免头尾重叠重复展示
+        if total <= head + tail {
+            return Ok(json!({
+                "id": id, "total": total, "lines": lines, "head": all, "tail": Vec::<&str>::new()
+            }));
+        }
+        Ok(json!({
+            "id": id, "total": total, "lines": lines,
+            "head": &all[..head], "tail": &all[total - tail..]
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn log_preview_head_tail_and_short_file() {
+        let dir = std::env::temp_dir().join(format!("cs-wd-test-{}", std::process::id()));
+        let table = JobTable::new(dir.clone()).unwrap();
+        std::fs::write(dir.join("1.log"), (1..=12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n")).unwrap();
+        let v = table.log_tail(1, 5, 5).await.unwrap();
+        assert_eq!(v["total"], 12);
+        assert_eq!(v["head"].as_array().unwrap().len(), 5);
+        assert_eq!(v["head"][0], "line 1");
+        assert_eq!(v["tail"].as_array().unwrap().len(), 5);
+        assert_eq!(v["tail"][4], "line 12");
+        // 兼容既有 lines 字段
+        assert_eq!(v["lines"][0], "line 8");
+
+        // 短文件不重复头尾
+        std::fs::write(dir.join("2.log"), "a\nb\nc\n").unwrap();
+        let v = table.log_tail(2, 5, 5).await.unwrap();
+        assert_eq!(v["total"], 3);
+        assert_eq!(v["head"].as_array().unwrap().len(), 3);
+        assert_eq!(v["tail"].as_array().unwrap().len(), 0);
+
+        // 刚 spawn、日志还没落盘：按空日志处理
+        let v = table.log_tail(999, 5, 5).await.unwrap();
+        assert_eq!(v["total"], 0);
+        assert_eq!(v["head"].as_array().unwrap().len(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn running_ids_by_cmd_matches_exact_command() {
+        let dir = std::env::temp_dir().join(format!("cs-wd-test-match-{}", std::process::id()));
+        let table = JobTable::new(dir.clone()).unwrap();
+        let mut jobs = table.jobs.lock().await;
+        jobs.insert(1, Job {
+            id: 1, cmd: "npm run dev".into(), cwd: None, pid: None, log_path: dir.join("1.log"),
+            started_ms: 0, exited: false, code: None,
+        });
+        jobs.insert(2, Job {
+            id: 2, cmd: "npm run dev -- --port 3000".into(), cwd: None, pid: None, log_path: dir.join("2.log"),
+            started_ms: 0, exited: false, code: None,
+        });
+        jobs.insert(3, Job {
+            id: 3, cmd: "  NPM RUN DEV  ".into(), cwd: None, pid: None, log_path: dir.join("3.log"),
+            started_ms: 0, exited: false, code: None,
+        });
+        jobs.insert(4, Job {
+            id: 4, cmd: "npm run dev".into(), cwd: None, pid: None, log_path: dir.join("4.log"),
+            started_ms: 0, exited: true, code: Some(0),
+        });
+        drop(jobs);
+
+        let mut ids = table.running_ids_by_cmd("npm run dev").await;
+        ids.sort(); // HashMap 无序，按 id 断言
+        assert_eq!(ids, vec![1, 3]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

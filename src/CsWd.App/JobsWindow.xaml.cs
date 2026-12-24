@@ -77,7 +77,7 @@ public partial class JobsWindow : Wpf.Ui.Controls.FluentWindow
 
         JobList.ItemsSource = rows;
         StatsText.Text = err != "" ? $"daemon 不可用：{err}"
-            : rows.Count == 0 ? "暂无后台任务 —— 在搜索框输入 > 命令 回车即可转入后台"
+            : rows.Count == 0 ? "暂无后台任务 —— 在搜索框输入 ! 命令 回车即可转入后台"
             : $"{rows.Count} 个任务";
     }
 

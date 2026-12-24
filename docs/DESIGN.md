@@ -19,13 +19,13 @@
 ```json
 {"op":"ping"}
 {"op":"search","query":"drawer"}
-{"op":"run","cmd":"git status","cwd":"D:/a_js/js_proj"}
+{"op":"run","cmd":"git status","cwd":"D:/a_js/js_proj","mode":"singleton"}
 {"op":"record_activity","kind":"command","value":"git status"}
 {"op":"history","kind":"command","query":"git","limit":30}
 {"op":"clear_history"}
 {"op":"jobs"}
 {"op":"kill","id":3}
-{"op":"log","id":3,"tail":200}
+{"op":"log","id":3,"tail":200,"head":5}
 ```
 
 响应（一行一个对象）：
@@ -47,9 +47,9 @@
 - 失焦自动隐藏；`Esc` 隐藏；`↑/↓` 选择；`Enter` 执行当前项。
 - 结果项：左侧 emoji/字符图标，主标题（白），副标题（灰、小号）。
 - 输入语义：
-  - 空输入 → 最近使用的目录列表；
+  - `! <cmd>` → 直接后台执行该命令（cwd = 最近目录）；`!` 模式下同时列出运行中任务与历史命令
+  - 空输入 → 最近使用的目录 + 运行中任务 + 历史命令；
   - 普通文本 → 目录历史子串过滤；
-  - `> <cmd>` → 直接后台执行该命令（cwd = 最近目录）。
 
 ## 4. daemon 内部
 

@@ -1,6 +1,6 @@
 namespace CsWd;
 
-public enum ResultKind { Directory, RunCommand, Command, Link, Info }
+public enum ResultKind { Directory, RunCommand, Command, Job, Link, Info }
 
 public class ResultItem
 {
@@ -12,6 +12,12 @@ public class ResultItem
     public string Path { get; init; } = "";
     public string Cmd { get; init; } = "";
     public string Url { get; init; } = "";
+
+    /// <summary>运行中后台任务 id（Kind=Job 时有效）。</summary>
+    public long JobId { get; init; }
+
+    /// <summary>任务日志文件路径（Kind=Job 时有效）。</summary>
+    public string LogPath { get; init; } = "";
 
     public static ResultItem Directory(string path, int count) => new()
     {
@@ -42,6 +48,15 @@ public class ResultItem
     {
         Icon = "⌘", Kind = ResultKind.Command, Cmd = cmd, TagText = "历史命令",
         Title = cmd, Subtitle = subtitle,
+    };
+
+    /// <summary>正在运行的后台任务（monitor）：回车 / 单击看日志预览，绝不重新执行。</summary>
+    public static ResultItem RunningJob(long id, string cmd, long? pid, string logPath) => new()
+    {
+        Icon = "▶", Kind = ResultKind.Job, Cmd = cmd, JobId = id, LogPath = logPath,
+        TagText = "运行中",
+        Title = cmd,
+        Subtitle = $"后台任务 #{id} · PID {(pid is long p ? p.ToString() : "-")} · 回车查看日志预览",
     };
 
     /// <summary>br-tb 数据湖里的链接；回车交给系统默认浏览器。</summary>

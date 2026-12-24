@@ -39,6 +39,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         SecondaryCombo.SelectedIndex = PathLauncher.IndexOf(PathLauncher.Parse(settings.OpenSecondary));
         CustomBox.Text = settings.OpenCustomCommand;
         UpdateCustomBoxState();
+        (settings.CommandMode == AppSettings.SingletonMode ? SingletonRb : PrototypeRb).IsChecked = true;
     }
 
     // ---- 热键录制（两个输入框共用一套逻辑）----
@@ -127,6 +128,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         _settings.OpenPrimary = PresetAt(PrimaryCombo.SelectedIndex).ToString();
         _settings.OpenSecondary = PresetAt(SecondaryCombo.SelectedIndex).ToString();
         _settings.OpenCustomCommand = (CustomBox.Text ?? "").Trim();
+        _settings.CommandMode = SingletonRb.IsChecked == true
+            ? AppSettings.SingletonMode : AppSettings.PrototypeMode;
         try
         {
             _settings.Save();

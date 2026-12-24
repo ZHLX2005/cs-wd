@@ -5,7 +5,7 @@
 //!     "links":    [{ "value": "https://...", "title": "...", "count": 3, "lastUsedMs": ... }] }
 //!
 //! 用途：搜索时把「近期用过」的命令 / 链接作为独立结果项优先显示；
-//! `>` 命令模式下给出全部历史命令。按 count + 近期加权排序。
+//! `!` 命令模式下给出全部历史命令。按 count + 近期加权排序。
 
 use std::collections::HashMap;
 use std::path::PathBuf;

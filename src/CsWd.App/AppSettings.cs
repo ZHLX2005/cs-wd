@@ -14,6 +14,15 @@ public class AppSettings
     /// <summary>打开后台任务窗口的全局热键（默认 Ctrl+Shift+J，J=Jobs）。</summary>
     public string JobsHotkey { get; set; } = "Ctrl+Shift+J";
 
+    /// <summary>命令执行模式：每次新起一个进程（默认）。</summary>
+    public const string PrototypeMode = "prototype";
+
+    /// <summary>命令执行模式：同一条命令先结束旧实例再启动。</summary>
+    public const string SingletonMode = "singleton";
+
+    /// <summary>同一命令再次执行时的处理方式（<see cref="PrototypeMode"/> / <see cref="SingletonMode"/>）。</summary>
+    public string CommandMode { get; set; } = PrototypeMode;
+
     public string Theme { get; set; } = "dark";
     public bool AutoStart { get; set; }
 

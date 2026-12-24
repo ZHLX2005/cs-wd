@@ -234,7 +234,7 @@ return parsed.hostname + parsed.pathname;   // 丢掉协议、query、hash
 
 focusSearch 用 `>` 开系统页（`chrome://` 一类）、`~` 开 localhost（纯数字直接拼 `http://localhost:<端口>/`，另有 10 条历史队列）。
 
-而 **cs-wd 已经用 `>` 表示「后台执行命令」**。同一个符号两套语义会打架，所以 cs-wd 保留自己的 `>`，不引入 focusSearch 的 `>`；`~` 若要接，得单独定义，别默默生效。
+而 **cs-wd 已经用 `!` 表示「后台执行命令」**。同一个符号两套语义会打架，所以 cs-wd 保留自己的 `!`，不引入 focusSearch 的 `>`；`~` 若要接，得单独定义，别默默生效。
 
 ## 7. 初始化（一次性）
 

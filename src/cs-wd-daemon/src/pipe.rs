@@ -94,7 +94,7 @@ impl Daemon {
                 }
                 Response::ok(json!({ "items": items }))
             }
-            Request::Run { cmd, cwd } => {
+            Request::Run { cmd, cwd, mode } => {
                 let cwd = match cwd {
                     Some(c) => Some(c),
                     None => {
@@ -102,13 +102,22 @@ impl Daemon {
                         h.most_recent()
                     }
                 };
+                // 单例模式：同一条命令先结束运行中的旧实例，再启动新实例
+                // （按命令原文精确匹配，避免误杀同前缀的其它命令）
+                if mode.as_deref() == Some("singleton") {
+                    for id in self.jobs.running_ids_by_cmd(&cmd).await {
+                        if let Err(e) = self.jobs.kill(id).await {
+                            tracing::warn!(id, error = %e, "singleton: kill old instance failed");
+                        }
+                    }
+                }
                 match self.jobs.spawn(&cmd, cwd.clone()).await {
                     Ok(v) => {
                         // 目录历史：执行成功才算一次使用
                         if let Some(d) = cwd {
                             self.history.lock().await.record(&d);
                         }
-                        // 命令历史：spawn 成功即计入（> 命令模式可回看）
+                        // 命令历史：spawn 成功即计入（! 命令模式可回看）
                         self.activity.lock().await.record(activity::Kind::Command, &cmd, "");
                         Response::ok(v)
                     }
@@ -153,10 +162,12 @@ impl Daemon {
                 Ok(v) => Response::ok(v),
                 Err(e) => Response::err(e.to_string()),
             },
-            Request::Log { id, tail } => match self.jobs.log_tail(id, tail.unwrap_or(200)).await {
-                Ok(v) => Response::ok(v),
-                Err(e) => Response::err(e.to_string()),
-            },
+            Request::Log { id, tail, head } => {
+                match self.jobs.log_tail(id, tail.unwrap_or(200), head.unwrap_or(0)).await {
+                    Ok(v) => Response::ok(v),
+                    Err(e) => Response::err(e.to_string()),
+                }
+            }
             Request::Forget { id } => match self.jobs.forget(id).await {
                 Ok(v) => Response::ok(v),
                 Err(e) => Response::err(e.to_string()),
